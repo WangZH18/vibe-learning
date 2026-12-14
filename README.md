@@ -6,6 +6,24 @@
 
 本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code 或 Codex。
 
+## 本 fork 新增的功能一览
+
+**导入论文，排好学习路线。** 开题时按论文结构排好 4 到 8 步，问过、复述过的自动打勾；公式标注原文页码，回答末尾给出「接着可以问」。
+
+![学习路线与公式讲解](docs/images/learning-route.png)
+
+**原文和代码就在旁边。** 右侧栏直接看论文 PDF，也能看项目里的代码和笔记。
+
+| 论文原文 | 代码文件 |
+| --- | --- |
+| ![论文 PDF 侧栏](docs/images/paper-sidebar.png) | ![代码侧栏](docs/images/code-sidebar.png) |
+
+**快 / 深入两档，Claude Code 和 Codex 都能用。** 追问用「快」，难的推导用「深入」。
+
+![快与深入](docs/images/fast-deep.png)
+
+> 示例内容是一篇已公开发表的论文。
+
 ## Windows 本地版
 
 需要已安装 Node.js 18+，以及 Claude Code（`claude auth login` 登录过）或 Codex（桌面应用、命令行都行，平时能正常回答就行）。不需要 WSL 或管理员权限。
