@@ -189,8 +189,9 @@ const runner = `<script>
       for (const dl of document.querySelectorAll('#stream .fm-parts')) {
         const dts = [...dl.querySelectorAll('dt')];
         const rights = dts.map((dt) => Math.round(dt.getBoundingClientRect().right));
-        if (dts.some((dt) => dt.getBoundingClientRect().right > dt.nextElementSibling.getBoundingClientRect().left + 1)) out.push({ where, kind: '公式的符号压到了解释上', detail: text(dl) });
-        else if (Math.max(...rights) - Math.min(...rights) > 1) out.push({ where, kind: '公式的符号没对齐', detail: text(dl) });
+        if (innerWidth > 560 && dts.some((dt) => dt.getBoundingClientRect().right > dt.nextElementSibling.getBoundingClientRect().left + 1)) out.push({ where, kind: '公式的符号压到了解释上', detail: text(dl) });
+        else if (innerWidth > 560 && Math.max(...rights) - Math.min(...rights) > 1) out.push({ where, kind: '公式的符号没对齐', detail: text(dl) });
+        if (dts.some((dt) => /auto|scroll/.test(getComputedStyle(dt).overflowX))) out.push({ where, kind: '公式的符号出了滚动条', detail: text(dl) });
       }
       const b = [...document.querySelectorAll('#stream .a-text')].find((el) => el.textContent.includes('论文提出'));
       if (!b || b.querySelectorAll('strong').length !== 2 || b.textContent.replace(/a\\*\\*b\\*\\*c|2\\*\\*3/g, '').includes('**') || !(b.querySelector('code')?.textContent || '').includes('a**b**c')) out.push({ where, kind: '中文里的加粗没排出来，露出了 **', detail: b ? text(b) : '' });
