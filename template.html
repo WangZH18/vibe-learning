@@ -639,7 +639,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (node.namespaceURI !== SVG_NS) return;
       const v = String(data.attrValue || '');
       if ((data.attrName === 'href' || data.attrName === 'xlink:href') && !v.startsWith('#')) data.keepAttr = false;
-      else if (/url\(\s*['"]?(?!#)/i.test(v)) data.keepAttr = false;
+      // url('#arrow') 带引号也是图里自己的东西，别当成外面的地址去掉（以前这里会把带引号的箭头去掉，线就没了箭头）
+      else if (/url\(\s*(?!['"]?\s*#)/i.test(v)) data.keepAttr = false;
     });
   }
   function md(src) {
