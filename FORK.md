@@ -2,6 +2,8 @@
 
 基于 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning)（MIT），给 [research-lockstep](https://github.com/WangZH18/research-lockstep) 用。改动尽量小，能回馈上游的单独成提交。
 
+仓库原名 WangZH18/vibe-learning，2026-12-14 改名 vibe-learning-research，免得和原版同名。旧地址 GitHub 会自动跳转，所以旧版的「更新 Vibe Learning」照样能升级；skill 名、`$vibe-learning` 命令、程序文件夹和 skill 文件夹都不改，已装好的不用动。
+
 ## 出处
 
 | 提交 | 内容 | 来源 |

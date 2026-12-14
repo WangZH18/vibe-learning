@@ -26,7 +26,7 @@ import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-export const REPO = process.env.VIBE_LEARNING_REPO || 'WangZH18/vibe-learning';
+export const REPO = process.env.VIBE_LEARNING_REPO || 'WangZH18/vibe-learning-research';
 export const MANIFEST = '.vl-files';
 export const VERSION_FILE = '.vl-version';
 // 程序文件夹里这些不是程序本身，更新不碰
@@ -87,7 +87,7 @@ export function readFolder(dir) {
     }
   };
   walk(dir, '');
-  // 选的是外面那层（里面只有一个 vibe-learning-main 文件夹）也行
+  // 选的是外面那层（里面只有一个 vibe-learning-research-main 这样的文件夹）也行
   if (!files.has('serve.mjs')) {
     const subs = fs.readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory());
     if (subs.length === 1) return readFolder(path.join(dir, subs[0].name));

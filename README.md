@@ -1,4 +1,4 @@
-> **致谢与声明：本仓库是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Vibe Learning 由原作者 Tasihi89 创作并以 MIT 协议开源，全部核心设计与代码归功于原作者。Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。本 fork 新增的改动（Codex 后端、数据目录可选、配合 [research-lockstep](https://github.com/WangZH18/research-lockstep) 的科研学习功能等）见 [FORK.md](FORK.md)。**
+> **致谢与声明：本仓库是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Vibe Learning 由原作者 Tasihi89 创作并以 MIT 协议开源，全部核心设计与代码归功于原作者。Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。本 fork 新增的改动（Codex 后端、数据目录可选、配合 [research-lockstep](https://github.com/WangZH18/research-lockstep) 的科研学习功能等）见 [FORK.md](FORK.md)。为了和原版区分，本仓库名为 vibe-learning-research；程序本身仍叫 Vibe Learning，命令仍是 `$vibe-learning`。**
 
 # Vibe Learning
 

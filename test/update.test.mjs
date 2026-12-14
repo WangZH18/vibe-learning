@@ -121,6 +121,11 @@ test('解压好的文件夹也能用（选到外面那层也行），找下载�
     fs.utimesSync(old, new Date(Date.now() - 3600e3), new Date(Date.now() - 3600e3));
     assert.equal(newestZip([dir]).file, fresh);
     assert.equal(newestZip([dir], Date.now() + 1000), null);
+    // 仓库改名后浏览器下的是 vibe-learning-research-main.zip，也要认
+    const renamed = path.join(dir, 'vibe-learning-research-main.zip');
+    fs.writeFileSync(renamed, 'd');
+    fs.utimesSync(renamed, new Date(Date.now() + 2000), new Date(Date.now() + 2000));
+    assert.equal(newestZip([dir]).file, renamed);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
