@@ -289,7 +289,9 @@ button.trail-i:hover { color: var(--accent); }
 .ri b { display: block; font-size: 14px; font-weight: 600; }
 .ri span { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; }
 .ri small { flex: none; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
-.ri .btn { margin-top: 8px; }
+.ri.sel:not(.next) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.ri .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.ri .acts .srcref { margin: 0; }
 /* 回答里指到原文的地方：「原文 第 4 页」「train.py 第 42–49 行」，点了在侧栏打开 */
 .srcref { display: inline-flex; align-items: center; gap: 5px; margin: 0 2px; padding: 1px 8px; border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12.5px; line-height: 1.7; text-decoration: none; cursor: pointer; vertical-align: 1px; }
 .srcref:hover { background: color-mix(in srgb, var(--accent) 22%, var(--sheet)); }
@@ -854,7 +856,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     inputs: {}, // 各张备注卡片里打了一半的字
     open: new Set(), // 课程里点开的折叠块（老师原话、自测题的答案）：重画后还开着
     stepAt: {}, // 一步步的图现在在第几步：重画后还在那一步
-    src: { open: false, tab: '', roots: null, pdf: '', cur: null, opened: {}, lists: {}, loaded: false }, // 右边的侧栏
+    src: { open: false, tab: '', roots: null, pdf: '', cur: null, opened: {}, lists: {}, loaded: false, step: null }, // 右边的侧栏
   };
 
   // ---------- 图：每种一个画法 ----------
@@ -2738,9 +2740,15 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     body.innerHTML = '<div class="route"><h4>' + esc(TOPIC.title) + '</h4><p class="sub">' + done + ' / ' + route.length + ' 步</p><div class="rbar"><i style="width:' + Math.round(done / route.length * 100) + '%"></i></div>' +
       route.map((r, i) => {
         const st = asked[i].length ? 'done' : i === next ? 'next' : '';
+        // 点哪一步，哪一步就露出按钮；没点过时是下一步
+        const sel = i === (S.src.step ?? next);
+        const acts = !sel ? '' : '<div class="acts">' + (asked[i].length
+          ? '<button type="button" class="btn sm" data-sp-goto="' + i + '">看回答</button><button type="button" class="btn sm" data-sp-ask="' + i + '"' + (busy ? ' disabled' : '') + '>再讲一遍</button>'
+          : '<button type="button" class="btn primary sm" data-sp-ask="' + i + '"' + (busy ? ' disabled' : '') + '>讲这一步</button>') +
+          (r.src && hasDocs() ? srcChip(r.src) : '') + '</div>';
         const meta = [r.src ? refLabel(r.src).replace(/^原文 /, '') : '', retold[i] ? '复述过' : asked[i].length > 1 ? '问过 ' + asked[i].length + ' 次' : ''].filter(Boolean).join(' · ');
-        return '<div class="ri ' + st + '" data-sp-step="' + i + '" title="' + esc(r.ask) + '"><span class="dot">' + (st === 'done' ? '✓' : i + 1) + '</span><div><b>' + esc(r.title) + '</b>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') +
-          (st === 'next' ? '<button type="button" class="btn primary sm" data-sp-ask="' + i + '"' + (busy ? ' disabled' : '') + '>讲这一步</button>' : '') + '</div>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</div>';
+        return '<div class="ri ' + st + (sel ? ' sel' : '') + '" data-sp-step="' + i + '" title="' + esc(r.ask) + '"><span class="dot">' + (st === 'done' ? '✓' : i + 1) + '</span><div><b>' + esc(r.title) + '</b>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') +
+          acts + '</div>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</div>';
       }).join('') + '</div>';
   }
   function askRoute(i) {
@@ -2748,6 +2756,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (!r || S.pending) return;
     // 路线的问题都问在开头那一页
     if (S.page) navigate('', {});
+    S.src.step = null; // 问完回到「下一步」
     ask(r.ask, { t: '', route: i });
   }
   $('btn-src').addEventListener('click', async () => {
@@ -2772,15 +2781,18 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       fetch('api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { TOPIC.routing = true; renderRoute(); }).catch(() => toast('没连上本机服务。'));
       return;
     }
-    // 点一步：问过就跳到那个回答；有原文就在原文里翻到那里
-    const st = x.closest('[data-sp-step]');
-    if (st) {
-      const i = +st.dataset.spStep;
-      const r = arr(TOPIC.route)[i];
-      const q = S.qas.find((x) => x.route === i);
+    const ref = x.closest('[data-src]');
+    if (ref) { openSrcRef(ref.dataset.src); return; }
+    // 看回答：跳到这一步最近问的那个回答
+    const g = x.closest('[data-sp-goto]');
+    if (g) {
+      const q = S.qas.filter((x) => x.route === +g.dataset.spGoto && !isRetellPage(x)).pop();
       if (q) navigate(pageOf(q), { qa: q.id });
-      else if (r && str(r.src) && hasDocs()) openSrcRef(r.src);
+      return;
     }
+    // 点一步：选中它，露出「讲这一步」（问过的是「看回答」「再讲一遍」），哪一步都能先学
+    const st = x.closest('[data-sp-step]');
+    if (st) { S.src.step = +st.dataset.spStep; renderRoute(); }
   });
   // 拖左边的竖条改宽窄，记在浏览器里
   (() => {
