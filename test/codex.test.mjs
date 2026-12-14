@@ -18,6 +18,7 @@ const log = (o) => fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify(o) + '
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 let prompt = '';
 let web = '';
+let tier;
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const m = JSON.parse(line);
   if (!m.method || m.id == null) return;
@@ -26,12 +27,15 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (m.method === 'config/read') return out({ id: m.id, result: { config: { mcp_servers: { mine: {} } } } });
   if (m.method === 'skills/list') return out({ id: m.id, result: { data: [] } });
   if (m.method === 'windowsSandbox/readiness') return out({ id: m.id, result: { status: 'ready' } });
-  if (m.method === 'thread/start') web = m.params.config.web_search;
+  if (m.method === 'thread/start') { web = m.params.config.web_search; tier = m.params.config.service_tier; }
   if (m.method === 'thread/start') return out({ id: m.id, result: { thread: { id: 't1' }, model: 'mock-model' } });
   if (m.method === 'turn/start') {
     prompt = m.params.input[0].text;
     out({ id: m.id, result: {} });
-    if (prompt === 'webfail' && web === 'live') return out({ method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Unsupported tool type: web_search' } } } });
+    if (prompt === 'webfail' && web !== 'disabled') return out({ method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Unsupported tool type: web_search' } } } });
+    if (prompt === 'tierfail' && tier) return out({ method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Invalid service_tier: priority' } } } });
+    out({ method: 'item/started', params: { item: { type: 'reasoning', id: 'r0' } } });
+    out({ method: 'thread/tokenUsage/updated', params: { tokenUsage: { total: { inputTokens: 900, cachedInputTokens: 800, outputTokens: 50, reasoningOutputTokens: 20 } } } });
     const answer = prompt.includes('开题') || prompt.includes('JSON') ? JSON.stringify({ title: 'Codex 测试', scope: '测试', brief: '假的', starters: ['为什么？'] }) : '中文流式回答 & % " test';
     // 先说一句开场白、去读个文件，再正式回答：开场白要作废
     out({ method: 'item/started', params: { item: { type: 'agentMessage', id: 'a0' } } });
@@ -107,7 +111,9 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
   const env = { ...process.env, VIBE_LEARNING_HOME: data, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_NO_OPEN: '1', VIBE_LEARNING_CODEX: mock, VIBE_LEARNING_BACKEND: 'codex', MOCK_LOG: log };
   // mock 是 CommonJS：放进一个没有 "type": "module" 的目录
   fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"commonjs"}');
-  const server = spawn(process.execPath, [path.join(here, 'serve.mjs'), 'run'], { env, stdio: 'ignore', windowsHide: true });
+  const server = spawn(process.execPath, [path.join(here, 'serve.mjs'), 'run'], { env, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+  let serverLog = '';
+  server.stdout.on('data', (b) => { serverLog += b; });
   const base = 'http://127.0.0.1:' + port;
   const headers = { Origin: base, 'Content-Type': 'application/json', Connection: 'close' };
   try {
@@ -126,33 +132,70 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
     }
     assert.equal(topic.title, 'Codex 测试');
 
-    const res = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content: 'smoke' }] }) });
-    const lines = (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
-    const last = lines.pop();
+    const ask = async (content, extra = {}) => {
+      const r = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content }], ...extra }) });
+      return (await r.text()).trim().split('\n').map((l) => JSON.parse(l));
+    };
+    const turnsLog = () => fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const lastStart = () => turnsLog().filter((c) => c.method === 'thread/start').pop();
+    const lastTurn = () => turnsLog().filter((c) => c.method === 'turn/start').pop();
+
+    // 不说用哪档：快。思考力度 medium，网页搜索 cached
+    const lines = await ask('smoke');
+    const { stats, ...last } = lines.pop();
     assert.deepEqual(last, { done: true, text: '中文流式回答 & % " test', model: 'mock-model' });
     assert.ok(lines.some((l) => l.status === '在读 topic.json' && l.reset), '读文件时告诉页面');
     assert.equal(lines.filter((l) => l.delta).map((l) => l.delta).join(''), '我先看看中文流式回答 & % " test');
+    assert.equal(stats.speed, 'fast');
+    assert.equal(stats.effort, 'medium');
+    assert.equal(stats.search, 'cached');
+    assert.deepEqual(stats.usage, { input: 900, cached: 800, output: 50, reasoning: 20 }, '用量交给页面');
+    assert.ok(stats.total >= stats.first && stats.first >= stats.think, '记下开始想、首字、总共的时间');
+    assert.equal(lastStart().params.config.web_search, 'cached');
+    assert.equal(lastTurn().params.effort, 'medium');
+    assert.equal(lastStart().params.config.service_tier, undefined, '没开加急');
+    for (let i = 0; i < 20 && !/回答用时/.test(serverLog); i++) await new Promise((r) => setTimeout(r, 50));
+    assert.match(serverLog, /回答用时.*首字 [\d.]+ 秒.*输入 900 词元（其中缓存 800）/);
 
-    // 接口不支持网页搜索：关掉再试一次，照样答出来
-    const retry = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content: 'webfail' }] }) });
-    assert.equal(JSON.parse((await retry.text()).trim().split('\n').pop()).done, true);
+    // 深入：high，网页搜索照 config.toml，没写用 live
+    const deep = (await ask('smoke', { speed: 'deep' })).pop();
+    assert.equal(deep.done, true);
+    assert.equal(lastStart().params.config.web_search, 'live');
+    assert.equal(lastTurn().params.effort, 'high');
 
-    const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    // 答完会在后台备好下一个进程，下一个问题直接用
+    await new Promise((r) => setTimeout(r, 800));
+    assert.equal((await ask('smoke')).pop().stats.warm, true, '用了候着的进程');
+
+    // 接口不支持网页搜索：cached、live 都试过，关掉再试，照样答出来；之后不再试
+    assert.equal((await ask('webfail')).pop().done, true);
+    assert.equal(lastStart().params.config.web_search, 'disabled', '重试时关掉了网页搜索');
+    const before = turnsLog().length;
+    assert.equal((await ask('webfail', { speed: 'deep' })).pop().done, true);
+    assert.equal(turnsLog().length - before, 2, '记住了，不再白试一次');
+
+    // 加急：settings.json 写 fastTier 才开；接口不支持就关掉再试
+    fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ fastTier: true }));
+    await ask('smoke');
+    assert.equal(lastStart().params.config.service_tier, 'priority');
+    assert.equal((await ask('tierfail')).pop().done, true);
+    assert.equal(lastStart().params.config.service_tier, undefined);
+
+    const calls = turnsLog();
     const research = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'read-only');
     const learn = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'workspace-write');
     const learnTurn = calls.filter((c) => c.method === 'turn/start')[1];
-    assert.equal(calls.filter((c) => c.method === 'thread/start').pop().params.config.web_search, 'disabled', '重试时关掉了网页搜索');
     assert.ok(research, '开题只读');
+    assert.equal(calls.find((c) => c.method === 'turn/start').params.effort, 'high', '开题用深入');
     assert.ok(learn, '回答问题可写');
     assert.equal(learn.params.approvalPolicy, 'never');
     assert.equal(learn.params.ephemeral, true);
-    assert.equal(fs.realpathSync(learn.cwd), fs.realpathSync(path.join(data, slug, 'files')), '回答时工作目录是 files/');
+    assert.equal(fs.realpathSync(learn.params.cwd), fs.realpathSync(path.join(data, slug, 'files')), '回答时工作目录是 files/');
+    assert.notEqual(fs.realpathSync(learn.cwd), fs.realpathSync(path.join(data, slug)), '进程不占着项目文件夹');
     assert.equal(learn.params.config.mcp_servers.mine.enabled, false, '关掉学习者自己的 MCP');
     assert.equal(learn.params.config.features.computer_use, false);
-    assert.equal(learn.params.config.web_search, 'live', '官方接口开着网页搜索');
     assert.match(learn.params.baseInstructions, /只读这个学习项目的文件夹/);
     assert.deepEqual(learnTurn.params.sandboxPolicy, { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
-    assert.equal(learnTurn.params.effort, 'high');
   } finally {
     server.kill();
     await new Promise((r) => setTimeout(r, 300));
