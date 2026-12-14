@@ -74,3 +74,54 @@ test('回收站：没有回收站不出错；回收站里的链接只删链接�
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('首页的回收站：列出项目和备注、恢复、彻底删除，只认回收站里直接的一项', async () => {
+  const { listTrash, restoreTrash, purgeTrash } = await import('../trash.mjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'vl 回收站页面-'));
+  try {
+    const bin = path.join(root, TRASH);
+    const now = new Date(2026, 11, 14, 12, 0, 0).getTime();
+    const s1 = trashStamp(new Date(now - 2 * DAY));
+    const s2 = trashStamp(new Date(now - 1 * DAY));
+    // 删掉的项目 p1（问了 2 个），还在的项目 p2 里删掉的 2 条备注，已经删了的项目 p3 的备注
+    put(path.join(bin, s1 + '-p1', 'topic.json'), JSON.stringify({ title: '项目一' }));
+    put(path.join(bin, s1 + '-p1', 'data', 'qa', 'a.json'), '{}');
+    put(path.join(bin, s1 + '-p1', 'data', 'qa', 'b.json'), '{}');
+    put(path.join(root, 'p2', 'topic.json'), JSON.stringify({ title: '项目二' }));
+    put(path.join(root, 'p2', 'data', 'qa', 'keep.json'), '{}');
+    put(path.join(bin, s2 + '-p2-备注', 'qa', 'n1.json'), JSON.stringify({ id: 'n1', q: '第一条', at: '2026-12-01' }));
+    put(path.join(bin, s2 + '-p2-备注', 'qa', 'n2.json'), JSON.stringify({ id: 'n2', q: '第二条', at: '2026-12-02' }));
+    put(path.join(bin, s2 + '-p3-备注', 'qa', 'x.json'), JSON.stringify({ q: '孤儿' }));
+    put(path.join(bin, '不是项目', 'a.txt')); // 不是我们放的：不列
+
+    const list = listTrash(root, { now });
+    assert.deepEqual(list.map((t) => t.name).sort(), [s1 + '-p1', s2 + '-p2-备注', s2 + '-p3-备注'].sort());
+    const by = Object.fromEntries(list.map((t) => [t.name, t]));
+    assert.deepEqual([by[s1 + '-p1'].kind, by[s1 + '-p1'].title, by[s1 + '-p1'].count, by[s1 + '-p1'].left, by[s1 + '-p1'].taken], ['project', '项目一', 2, 28, false]);
+    assert.deepEqual([by[s2 + '-p2-备注'].kind, by[s2 + '-p2-备注'].project, by[s2 + '-p2-备注'].count, by[s2 + '-p2-备注'].first, by[s2 + '-p2-备注'].left], ['notes', '项目二', 2, '第一条', 29]);
+    assert.equal(by[s2 + '-p3-备注'].projectHere, false);
+    assert.equal(list[0].name.startsWith(s2), true, '最近删的在前');
+
+    // 恢复备注：挪回项目的 data/qa/，原有的不动；项目不在的恢复不了
+    assert.deepEqual(restoreTrash(root, s2 + '-p2-备注'), { ok: true, slug: 'p2', moved: 2 });
+    assert.deepEqual(fs.readdirSync(path.join(root, 'p2', 'data', 'qa')).sort(), ['keep.json', 'n1.json', 'n2.json']);
+    assert.ok(!fs.existsSync(path.join(bin, s2 + '-p2-备注')));
+    assert.equal(restoreTrash(root, s2 + '-p3-备注').error, 'no_project');
+
+    // 恢复项目：挪回原名；同名的已经在了就不动
+    fs.mkdirSync(path.join(root, 'p1'));
+    assert.equal(restoreTrash(root, s1 + '-p1').error, 'exists');
+    fs.rmdirSync(path.join(root, 'p1'));
+    assert.deepEqual(restoreTrash(root, s1 + '-p1'), { ok: true, slug: 'p1' });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(root, 'p1', 'topic.json'), 'utf8')).title, '项目一');
+
+    // 彻底删除：只认回收站里直接的一项
+    for (const bad of ['..', '.', '', '../p2', 'p2/../..', '..\\p2', '不存在']) assert.equal(purgeTrash(root, bad).error, 'not_found', bad);
+    assert.ok(fs.existsSync(path.join(root, 'p2', 'topic.json')));
+    assert.deepEqual(purgeTrash(root, s2 + '-p3-备注'), { ok: true });
+    assert.ok(!fs.existsSync(path.join(bin, s2 + '-p3-备注')));
+    assert.deepEqual(listTrash(root, { now }), []);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});

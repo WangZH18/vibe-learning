@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
 import { cleanFolder, saveUpload, syncPdfText, pickFolder } from './import.mjs';
 import { sourceRoots, allowedSource, listSource, firstPdf, sendSource } from './source.mjs';
-import { TRASH, KEEP_DAYS, trashStamp, cleanTrash } from './trash.mjs';
+import { TRASH, KEEP_DAYS, trashStamp, cleanTrash, listTrash, restoreTrash, purgeTrash } from './trash.mjs';
 
 // 数据目录：见 home.mjs（环境变量 VIBE_LEARNING_HOME > 程序目录的 data-home.txt > ~/.vibe-learning）
 // 端口：环境变量 VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
@@ -240,6 +240,14 @@ async function handle(req, res) {
       try { return json(res, 200, await pickFolder()); } finally { picking = false; }
     }
     if (req.method === 'DELETE' && parts[1] === 'project') return deleteTopic(res, url.searchParams.get('slug'));
+    // 首页上的回收站：恢复（挪回去）、彻底删除
+    if (req.method === 'POST' && parts[1] === 'trash') {
+      const body = await readBody(req, res);
+      if (body === undefined) return;
+      const r = body?.action === 'restore' ? restoreTrash(ROOT, body.name) : body?.action === 'purge' ? purgeTrash(ROOT, body.name) : { error: 'action' };
+      if (r.ok) console.log(new Date().toISOString(), body.action === 'restore' ? '从回收站恢复' : '彻底删除', body.name);
+      return json(res, r.ok ? 200 : r.error === 'not_found' ? 404 : r.error === 'action' ? 400 : 409, r);
+    }
     return json(res, 404, { error: 'not_found' });
   }
 
@@ -351,7 +359,7 @@ async function handle(req, res) {
 }
 
 // 首页：学过的项目、收进来的思维模型
-const homeData = () => ({ topics: listTopics(ROOT), models: listModels(ROOT), page: codeRev(), backend: currentBackend() });
+const homeData = () => ({ topics: listTopics(ROOT), models: listModels(ROOT), trash: listTrash(ROOT), page: codeRev(), backend: currentBackend() });
 // course：打开的是哪门课的页（没有就是首页）
 function homePage(course) {
   return fs.readFileSync(path.join(HERE, 'home.html'), 'utf8').replace('__HOME_JSON__', () => embed({ ...homeData(), ...(course ? { course } : {}) }));
