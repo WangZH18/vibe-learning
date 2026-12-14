@@ -583,9 +583,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .md .katex-display { font-size: 1.08em; }
 .katex-display > .katex > .katex-html > .tag { padding-left: 1.5em; }
 .fm-parts dd p { margin: 0; }
-.fm-parts { margin: 0; display: grid; gap: 4px; font-size: 14px; }
-.fm-parts div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
-.fm-parts dt { text-align: right; font-family: var(--f-mono); }
+/* 符号一列：所有行共用一列，宽度跟最宽的符号走（最多占四成），符号再长就在自己的格子里横向滚动，不压到右边的解释 */
+.fm-parts { margin: 0; display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 6px 12px; align-items: baseline; font-size: 14px; }
+.fm-parts div { display: contents; }
+.fm-parts dt { text-align: right; font-family: var(--f-mono); min-width: 2em; overflow-x: auto; overflow-y: hidden; }
 .fm-parts dd { margin: 0; color: var(--ink-2); }
 
 /* ---------- 课程：一集一页。预习、学、复习三段，每一块是一个白框；时间能点，点了视频跳过去 ---------- */
@@ -791,6 +792,17 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     return l ? '<button type="button" class="srcref" data-src="' + esc(ref) + '">' + ico(ICONS.file, 13) + esc(l) + '</button>' : '';
   }
   const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
+  // 中文里的加粗：「提出**嵌套模型（Nested）**的出发点」按标准 Markdown 不算加粗（结尾的 ** 前面是标点、后面紧跟着字），
+  // 页面上就露出两个 **。这里换一个宽松的认法：** 后面不是空格、** 前面不是空格，就算加粗
+  if (window.marked) marked.use({ extensions: [{
+    name: 'cjkStrong',
+    level: 'inline',
+    start: (src) => { const i = src.indexOf('**'); return i < 0 ? undefined : i; },
+    tokenizer(src) {
+      const m = /^\*\*(?![\s*])((?:\\[\s\S]|`[^`\n]*`|[^*\n\\`]|\*(?!\*))+?)(?<!\s)\*\*(?!\*)/.exec(src);
+      if (m) return { type: 'strong', raw: m[0], text: m[1], tokens: this.lexer.inlineTokens(m[1]) };
+    },
+  }] });
   function md(src) {
     let text = String(src == null ? '' : src);
     // 公式：$$…$$、\[…\] 单独一行（\tag{3} 的编号排在最右边），$…$、\(…\) 在行内。先换成记号，免得 Markdown 动里面的 _ 和 *；
