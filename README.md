@@ -2,6 +2,8 @@
 
 # Vibe Learning
 
+中文 | [English](README.en.md)
+
 想学什么，写一句话。AI 回答你的时候，会一边讲一边把背后的道理画成一张图：有哪几样东西、它们怎么连、背后是哪条规律。看懂了图，你就能自己往下推。
 
 本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code 或 Codex。
@@ -50,7 +52,7 @@ node serve.mjs stop
 
 **在 Codex、Claude Code 里一句话打开**：安装时会把它登记成 skill（`~/.agents/skills/vibe-learning`，用过 Claude Code 的还有 `~/.claude/skills/vibe-learning`，里面写着程序在哪）。新开一个 Codex 对话，说「用 vibe-learning 讲讲这篇论文」「用 vibe-learning 讲讲这个文件夹」，或者打 `$vibe-learning`，它会开好服务、建项目、在浏览器里打开学习页。它要在沙箱外运行这条命令，会先问你，同意就行。
 
-**更新**：双击程序文件夹里的 **更新 Vibe Learning**（或者在 Codex 里说「更新 Vibe Learning」）。新版直接装进原来的文件夹，不用删旧的、不用解压改名，学习记录、设置、快捷方式都不动。仓库是私有的，它会用浏览器打开下载地址（浏览器里登录着 GitHub 就能下），下好自己接着装；已经下好了 ZIP，也可以 `node update.mjs <ZIP 的路径>`。程序文件夹是 git 克隆的，就用 `git pull`。
+**更新**：双击程序文件夹里的 **更新 Vibe Learning**（或者在 Codex 里说「更新 Vibe Learning」）。新版直接装进原来的文件夹，不用删旧的、不用解压改名，学习记录、设置、快捷方式都不动。它会直接从 GitHub 下载新版；下载不了时改用浏览器打开下载地址，下好自己接着装；已经下好了 ZIP，也可以 `node update.mjs <ZIP 的路径>`。程序文件夹是 git 克隆的，就用 `git pull`。
 
 端口默认为 `4178`，安装前可用 `VIBE_LEARNING_PORT` 修改；找不到 Claude 时，用 `VIBE_LEARNING_CLAUDE` 指定 `claude.exe` 完整路径。支持原生安装和标准 npm 安装。默认请求 Opus 档位，沿用 Claude Code 现有的模型映射和登录/计费配置。用 Codex 见 [FORK.md](FORK.md)「用哪个 AI」。
 
