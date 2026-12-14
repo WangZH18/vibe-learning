@@ -14,9 +14,13 @@
 
 **原文和代码就在旁边。** 右侧栏直接看论文 PDF，也能看项目里的代码和笔记。
 
-| 论文原文 | 代码文件 |
-| --- | --- |
-| ![论文 PDF 侧栏](docs/images/paper-sidebar.png) | ![代码侧栏](docs/images/code-sidebar.png) |
+*论文原文*
+
+![论文 PDF 侧栏](docs/images/paper-sidebar.png)
+
+*代码文件*
+
+![代码侧栏](docs/images/code-sidebar.png)
 
 **快 / 深入两档，Claude Code 和 Codex 都能用。** 追问用「快」，难的推导用「深入」。
 
