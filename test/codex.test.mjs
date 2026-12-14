@@ -1,0 +1,127 @@
+// Codex 后端：用一个假的 `codex app-server`（JSON-RPC 走标准输入输出）跑开题和提问，不消耗额度。各平台都跑。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import net from 'node:net';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { pickBackend, codexCommand, saveBackendChoice } from '../platform.mjs';
+
+const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+const MOCK = `
+const fs = require('node:fs');
+const readline = require('node:readline');
+const log = (o) => fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify(o) + '\\n');
+const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
+let prompt = '';
+readline.createInterface({ input: process.stdin }).on('line', (line) => {
+  const m = JSON.parse(line);
+  if (!m.method || m.id == null) return;
+  if (m.method === 'thread/start' || m.method === 'turn/start') log({ method: m.method, params: m.params, cwd: process.cwd() });
+  if (m.method === 'initialize') return out({ id: m.id, result: {} });
+  if (m.method === 'config/read') return out({ id: m.id, result: { config: { mcp_servers: { mine: {} } } } });
+  if (m.method === 'skills/list') return out({ id: m.id, result: { data: [] } });
+  if (m.method === 'windowsSandbox/readiness') return out({ id: m.id, result: { status: 'ready' } });
+  if (m.method === 'thread/start') return out({ id: m.id, result: { thread: { id: 't1' }, model: 'mock-model' } });
+  if (m.method === 'turn/start') {
+    prompt = m.params.input[0].text;
+    out({ id: m.id, result: {} });
+    const answer = prompt.includes('开题') || prompt.includes('JSON') ? JSON.stringify({ title: 'Codex 测试', scope: '测试', brief: '假的', starters: ['为什么？'] }) : '中文流式回答 & % " test';
+    // 先说一句开场白、去读个文件，再正式回答：开场白要作废
+    out({ method: 'item/started', params: { item: { type: 'agentMessage', id: 'a0' } } });
+    out({ method: 'item/agentMessage/delta', params: { itemId: 'a0', delta: '我先看看' } });
+    out({ method: 'item/started', params: { item: { type: 'commandExecution', id: 'c1', command: 'cat topic.json', commandActions: [{ type: 'read', name: 'topic.json' }] } } });
+    out({ method: 'item/started', params: { item: { type: 'agentMessage', id: 'a1' } } });
+    for (const part of [answer.slice(0, 5), answer.slice(5)]) out({ method: 'item/agentMessage/delta', params: { itemId: 'a1', delta: part } });
+    out({ method: 'item/completed', params: { item: { type: 'agentMessage', id: 'a1', text: answer } } });
+    out({ method: 'turn/completed', params: { turn: { status: 'completed', items: [{ type: 'agentMessage', text: answer }] } } });
+  }
+});
+`;
+
+test('选后端：写了就用写的，没写看装了哪个', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl backend-'));
+  try {
+    const mock = path.join(tmp, 'codex.js');
+    fs.writeFileSync(mock, '');
+    const none = { PATH: path.join(tmp, 'empty') };
+    assert.equal(pickBackend('codex', none), 'codex');
+    assert.equal(pickBackend(undefined, { ...none, VIBE_LEARNING_BACKEND: 'codex' }), 'codex');
+    assert.equal(pickBackend('claude', { ...none, VIBE_LEARNING_BACKEND: 'codex' }), 'claude');
+    assert.equal(pickBackend(undefined, none), 'claude');
+    // 只装了 Codex
+    assert.equal(pickBackend(undefined, { ...none, VIBE_LEARNING_CODEX: mock }), 'codex');
+    assert.deepEqual(codexCommand({ VIBE_LEARNING_CODEX: mock }), { file: process.execPath, args: [mock] });
+    assert.throws(() => codexCommand({ VIBE_LEARNING_CODEX: path.join(tmp, 'missing') }), /找不到/);
+    // 安装时选的记进 settings.json，别的设置不动
+    const data = path.join(tmp, '数据');
+    fs.mkdirSync(data);
+    fs.writeFileSync(path.join(data, 'settings.json'), '﻿{"readAnywhere":true}');
+    assert.equal(saveBackendChoice(data, { claude: true, codex: true }, { VIBE_LEARNING_BACKEND: 'codex' }), 'codex');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')), { readAnywhere: true, backend: 'codex' });
+    assert.equal(saveBackendChoice(data, { claude: true, codex: true }, {}), 'codex');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl codex 中文-'));
+  const probe = net.createServer();
+  await new Promise((r) => probe.listen(0, '127.0.0.1', r));
+  const port = probe.address().port;
+  await new Promise((r) => probe.close(r));
+  const mock = path.join(tmp, 'mock codex.cjs.js');
+  fs.writeFileSync(mock, MOCK);
+  const log = path.join(tmp, 'log.jsonl');
+  const data = path.join(tmp, '数据');
+  const env = { ...process.env, VIBE_LEARNING_HOME: data, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_NO_OPEN: '1', VIBE_LEARNING_CODEX: mock, VIBE_LEARNING_BACKEND: 'codex', MOCK_LOG: log };
+  // mock 是 CommonJS：放进一个没有 "type": "module" 的目录
+  fs.writeFileSync(path.join(tmp, 'package.json'), '{"type":"commonjs"}');
+  const server = spawn(process.execPath, [path.join(here, 'serve.mjs'), 'run'], { env, stdio: 'ignore', windowsHide: true });
+  const base = 'http://127.0.0.1:' + port;
+  const headers = { Origin: base, 'Content-Type': 'application/json', Connection: 'close' };
+  try {
+    let ready = false;
+    for (let i = 0; i < 100 && !ready; i++) {
+      try { ready = (await fetch(base + '/__vl')).ok; } catch { await new Promise((r) => setTimeout(r, 100)); }
+    }
+    assert.ok(ready, '服务起来了');
+    const { slug } = await (await fetch(base + '/api/new', { method: 'POST', headers, body: JSON.stringify({ q: '中文问题' }) })).json();
+    // 开题在后台跑完，标题换成假 Codex 起的
+    let topic;
+    for (let i = 0; i < 100; i++) {
+      topic = JSON.parse(fs.readFileSync(path.join(data, slug, 'topic.json'), 'utf8'));
+      if (!topic.preparing) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.equal(topic.title, 'Codex 测试');
+
+    const res = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content: 'smoke' }] }) });
+    const lines = (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
+    const last = lines.pop();
+    assert.deepEqual(last, { done: true, text: '中文流式回答 & % " test', model: 'mock-model' });
+    assert.ok(lines.some((l) => l.status === '在读 topic.json' && l.reset), '读文件时告诉页面');
+    assert.equal(lines.filter((l) => l.delta).map((l) => l.delta).join(''), '我先看看中文流式回答 & % " test');
+
+    const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const research = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'read-only');
+    const learn = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'workspace-write');
+    const learnTurn = calls.filter((c) => c.method === 'turn/start').pop();
+    assert.ok(research, '开题只读');
+    assert.ok(learn, '回答问题可写');
+    assert.equal(learn.params.approvalPolicy, 'never');
+    assert.equal(learn.params.ephemeral, true);
+    assert.equal(fs.realpathSync(learn.cwd), fs.realpathSync(path.join(data, slug, 'files')), '回答时工作目录是 files/');
+    assert.equal(learn.params.config.mcp_servers.mine.enabled, false, '关掉学习者自己的 MCP');
+    assert.equal(learn.params.config.features.computer_use, false);
+    assert.match(learn.params.baseInstructions, /只读这个学习项目的文件夹/);
+    assert.deepEqual(learnTurn.params.sandboxPolicy, { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
+    assert.equal(learnTurn.params.effort, 'high');
+  } finally {
+    server.kill();
+    await new Promise((r) => setTimeout(r, 300));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

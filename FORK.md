@@ -9,6 +9,7 @@
 | 上游历史 | 原版 | Tasihi89，截至 a3c73c5（2026-11-18） |
 | 移植 Windows 支持 | `platform.mjs`、`windows/setup.mjs`、`install.ps1`、`test/windows.test.mjs`、`serve.mjs` 等 | yone（[chimestone/vibe-learning@d5a950c](https://github.com/chimestone/vibe-learning/commit/d5a950c4c8fc8ee196e20ab36d2faf559d064bb7)），MIT；去掉了预打包 ZIP |
 | 数据目录可放任意盘 | `home.mjs`、`data-home.txt`、`install.ps1 -DataDir` | 本 fork |
+| Codex 后端 | `serve.mjs` 的 `startCodex()`、`platform.mjs` 的 `codexCommand()` / `pickBackend()` | 改写自上游 `codex` 分支（[Tasihi89/vibe-learning@3f87bd5](https://github.com/Tasihi89/vibe-learning/commit/3f87bd5)，1.1.0-codex），MIT；本 fork 加了自动检测、Windows 寻址和关进程 |
 
 ## 进度（research-lockstep 的 W1、W2）
 
@@ -17,11 +18,28 @@
 - [x] 数据目录：`VIBE_LEARNING_HOME` > `data-home.txt` > `~/.vibe-learning/`；Windows 安装时问一次，默认不在 C 盘
 - [x] `npm test`：`test/home.test.mjs` 各平台都跑；`test/windows.test.mjs` 只在 Windows 上跑（Linux 上跳过）
 - [ ] **待在真 Windows 上验收**（W1 验收标准）：`install.ps1` 安装、打开、问答、复述都能用；数据不在 C 盘。步骤见下
-- [ ] W2：Codex 后端。注意：**上游已有 `codex` 分支**（3f87bd5「同步 Vibe Learning 的 Codex 版（1.1.0-codex）」），先看它再决定是合并还是自己写
+- [x] W2：Codex 后端（自动检测 claude / codex；`settings.json` 的 `backend` 或 `install.ps1 -Backend` 可指定；只装 Codex 也能安装）。`test/codex.test.mjs` 用假的 `codex app-server` 测开题、流式问答和权限参数，各平台都跑；真 Codex 0.177.4 实测协议参数被接受（云端网络不通 OpenAI，没跑到出答案）
+- [ ] **W2 待在真 Windows + 真 Codex 上验收**：能问答、能复述、图能画出来；步骤见下
+
+## 用哪个 AI
+
+数据目录 `settings.json` 的 `backend`（`"claude"` / `"codex"`）> 环境变量 `VIBE_LEARNING_BACKEND` > 装了哪个用哪个（都装了用 Claude Code）。每次提问都重新看，改了不用重启。Codex 还认 `settings.json` 的 `model`、`effort`（默认 high）。
+
+## Codex 和 Claude Code 的权限差别（老实说）
+
+| | Claude Code | Codex |
+| --- | --- | --- |
+| 上网查 | WebSearch、WebFetch | 网页搜索工具；命令行不能联网 |
+| 读文件 | 只给读文件工具，只读项目文件夹和 `sources` | 没有单独的读文件工具，靠只读命令读；沙箱**不限制读哪里**，「只读项目文件夹」只靠提示词要求 |
+| 写文件 | 只能写 `files/` | 沙箱只让写 `files/`（工作目录）和系统临时目录 |
+| 运行命令 | 不能 | 能运行命令（为了读文件），但在沙箱里：不能联网、只能写上面两处；提示词要求只用只读命令 |
+| 其他 | 关掉 MCP、hook、记忆 | 关掉 MCP、技能、插件、浏览器、电脑控制、子任务等；会话不存记录；它要权限一律拒绝 |
+
+Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 `codex`，照提示设置）。没设置好时服务会在 `server.log` 里记一句。
 
 ## Windows 验收步骤
 
-1. 装好 Node.js 18+ 和 Claude Code（`claude auth login`）。
+1. 装好 Node.js 18+ 和 Claude Code（`claude auth login`）或 Codex（`npm i -g @openai/codex`，`codex login`）。两个都装了想用 Codex，第 3 步加 `-Backend codex`。
 2. 把本仓库克隆到比如 `D:\VibeLearning\app`。
 3. PowerShell 里进这个目录：`powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -DataDir D:\VibeLearning\data`
 4. 双击 `Vibe Learning.lnk`，新建一个学习项目，问一个问题，做一次复述。

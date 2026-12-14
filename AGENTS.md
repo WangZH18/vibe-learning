@@ -31,7 +31,9 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 
 ## 换成别的 AI（Codex 等）
 
-只有 `serve.mjs` 的 `startAgent()` 在调 `claude -p`：输入是一段文字（提示词），输出要边写边交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `CLAUDE_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
+本 fork 已接上 Codex：`startAgent()` 按 `pickBackend()` 选 `startClaude()`（`claude -p`）或 `startCodex()`（`codex app-server`），权限差别见 `FORK.md`。再接别的 AI，照下面做。
+
+原先只有 `serve.mjs` 的 `startAgent()` 在调 `claude -p`：输入是一段文字（提示词），输出要边写边交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `CLAUDE_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
 
 ## 文件
 

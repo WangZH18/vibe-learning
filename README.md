@@ -74,7 +74,7 @@ curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install
 
 - **打开**：点桌面上的「Vibe Learning」（「应用程序」里也有，可以拖到程序坞），或者在 Claude Code 里打 `/vibe-learning`。
 - **学**：在首页写一句想学的东西，按回车。有先后的事，图会分几页，点「下一步」往下翻。
-- **追问**：哪一段没看懂，用鼠标选中它，点「问 Claude」。
+- **追问**：哪一段没看懂，用鼠标选中它，点「问 AI」。
 - **复述**：鼠标移到回答上，点右上角的复述图标，用自己的话讲一遍。
 
 ## 要知道的

@@ -6,9 +6,12 @@
 //   node serve.mjs run        在前台运行（看日志、调试用）
 // 每个学习项目在数据目录下的 <项目>/ 里：topic.json 是项目本身，data/qa/ 是问答（一问一个 JSON 文件），
 // files/ 是页面上的 AI 存下的资料。
-// 页面里提问，走这台电脑上 Claude Code 的登录（claude -p），花的是它的额度。
-// 它能上网查；只读得到这个项目的文件夹和 topic.json 里 sources 写的路径（数据目录的 settings.json 里
+// 页面里提问，走这台电脑上 Claude Code（claude -p）或 Codex（codex app-server）的登录，花的是它的额度。
+// 用哪个：数据目录 settings.json 的 backend（"claude" / "codex"）> 环境变量 VIBE_LEARNING_BACKEND > 装了哪个用哪个（都装了用 Claude Code）。
+// Claude Code：能上网查；只读得到这个项目的文件夹和 topic.json 里 sources 写的路径（settings.json 里
 // readAnywhere 为 true 时，整台电脑都读得到）；只能往这个项目的 files/ 里写，不能运行命令。
+// Codex：没有「只给读文件工具」的开关，读文件要靠只读命令；沙箱只让它写 files/ 和临时目录、命令不能联网，
+// 「只读项目文件夹」靠提示词要求，沙箱不强制。详见 FORK.md。
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +19,7 @@ import os from 'node:os';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { dataHome } from './home.mjs';
-import { openBrowser, spawnClaude, claudeIsolationArgs, claudeEnvironment } from './platform.mjs';
+import { openBrowser, spawnClaude, claudeIsolationArgs, claudeEnvironment, spawnCodex, pickBackend, killTree } from './platform.mjs';
 import { fileURLToPath } from 'node:url';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
 
@@ -523,7 +526,11 @@ function runAgent(opts) {
   run.done.then(() => { set.delete(run); if (!set.size && RUNS.get(opts.cwd) === set) RUNS.delete(opts.cwd); });
   return run;
 }
-function startAgent({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {} }) {
+// 每次提问都重新看一次用哪个，改了 settings.json 不用重启服务
+function startAgent(opts) {
+  return pickBackend(settings().backend) === 'codex' ? startCodex(opts) : startClaude(opts);
+}
+function startClaude({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {} }) {
   const env = claudeEnvironment(process.env);
   for (const k of SESSION_ENV) delete env[k];
   const t = CLAUDE_TOOLS[tools];
@@ -573,6 +580,233 @@ function startAgent({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
   return { done, kill: () => { if (!over) { finish({ error: 'cancelled', text }); child.kill('SIGTERM'); } } };
 }
 
+// ---------- Codex ----------
+// 照上游 Tasihi89/vibe-learning 的 codex 分支（1.1.0-codex）改写：每次提问（开题也一样）起一个 `codex app-server`，
+// 用 JSON-RPC 走标准输入输出：initialize → config/read、skills/list（找出要关掉的 MCP 和技能）→ thread/start（临时会话，不存记录）→ turn/start。
+// 它边写边发 item/agentMessage/delta，转给页面；turn/completed 以后关掉进程。
+// 不用 `codex exec --json`：它只在一段话写完后才交出来，页面就没法边收边画。
+const CODEX_SYSTEM = [
+  '你在学习者自己电脑上的学习页面里当导师。回答格式、规则和材料都在用户消息里，严格照着做。',
+  '你最后的回复会原样交给页面去画：只写回答格式要的内容，不加开场白和结束语，不用 Markdown 代码块包起来。',
+  '要读文件、搜文件，只用只读的命令（比如 rg、ls、cat、sed -n，Windows 上 Get-Content、Get-ChildItem、Select-String）；运行命令只为读资料，不装东西、不改设置、不删改项目里的文件、不打开浏览器或别的程序。命令行连不上网，查网上的资料用网页搜索工具。',
+  '不用技能（skills），也不向学习者提问、不申请权限：他在网页上，看不到这些。',
+].join('\n');
+const CODEX_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'];
+// 页面上的导师用不着的功能，一律关掉：它们会多出工具（连别的应用、开浏览器、控制电脑、开子任务……），
+// 被网页里藏着的话骗了也能少做坏事。不认识的名字 Codex 会跳过，所以旧版本、新版本都能这么写。
+// unbounded_connection_retries：连不上网时别一直等，重试几次就报错，页面好说「连不上」
+const CODEX_OFF = ['apps', 'plugins', 'remote_plugin', 'browser_use', 'browser_use_external', 'computer_use', 'in_app_browser', 'image_generation', 'view_image', 'goals', 'multi_agent', 'multi_agent_v2', 'memories', 'hooks', 'tool_suggest', 'sleep_tool', 'skill_mcp_dependency_install', 'unbounded_connection_retries'];
+const CODEX_NARROW = (cwd, dirs) => '\n\n这台电脑上，你只读这个学习项目的文件夹（' + cwd + '）' + (dirs.length ? '和这些资料文件夹：' + dirs.join('、') : '和材料里列出的资料路径') + '，别处的文件不要读。学习者想让你读他电脑上别的文件，可以在数据目录的 settings.json 里写 "readAnywhere": true。';
+// 从 Codex 的会话里启动服务时会带上这些；传给子进程，它会以为自己在沙箱里、在别人的会话里
+const CODEX_SESSION_ENV = /^CODEX_(SANDBOX|THREAD_ID|TURN_ID|SESSION|INTERNAL|CI$|MANAGED_BY)/;
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version || '0'; } catch { return '0'; } })();
+let codexSandboxLogged = false;
+
+function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {} }) {
+  const mode = tools === 'learn' || tools === 'research' ? tools : 'none';
+  const env = { ...process.env };
+  for (const k of Object.keys(env)) if (CODEX_SESSION_ENV.test(k) || SESSION_ENV.includes(k)) delete env[k];
+  const set = settings();
+  const wide = set.readAnywhere === true;
+  // 回答问题时把 files/ 设为工作目录，沙箱只允许写工作目录和系统临时目录
+  const files = path.join(cwd, 'files');
+  if (mode === 'learn') fs.mkdirSync(files, { recursive: true });
+  const workdir = mode === 'learn' ? files : cwd;
+  const where = mode === 'learn'
+    ? '\n\n你的工作目录是这个学习项目的 files/ 文件夹（' + files + '），材料里说的 files/ 就是它：要存的资料存在这里，写的时候路径不要再加 files/。项目文件夹是它的上一级（' + cwd + '），topic.json、data/ 在那里，只读。'
+    : mode === 'research'
+      ? '\n\n你的工作目录是这个学习项目的文件夹（' + cwd + '）。这一次只读、只查，不写任何文件。'
+      : '\n\n这一次不用工具，直接回答。';
+  const model = typeof set.model === 'string' && set.model.trim() ? set.model.trim() : null;
+  const effort = CODEX_EFFORTS.includes(set.effort) ? set.effort : CODEX_EFFORTS.includes(process.env.VIBE_LEARNING_EFFORT) ? process.env.VIBE_LEARNING_EFFORT : 'high';
+
+  let child;
+  try { child = spawnCodex(['app-server'], { cwd: workdir, env, stdio: ['pipe', 'pipe', 'pipe'] }); } catch (e) {
+    return { done: Promise.resolve({ error: e.code === 'ENOENT' ? 'no_cli' : 'upstream_error', message: e.message, text: '' }), kill() {} };
+  }
+  let text = ''; // 正在写的这段话
+  let final = ''; // 写完了的最后一段话
+  let msgId = null;
+  let usedModel = model || 'codex';
+  let lastError = null;
+  let stderr = '';
+  let settle;
+  const done = new Promise((r) => { settle = r; });
+  let over = false;
+  const finish = (o) => {
+    if (over) return;
+    over = true;
+    settle(o);
+    try { child.stdin.end(); } catch { /* 已经关了 */ }
+    killTree(child);
+  };
+
+  // JSON-RPC：一行一条
+  let nextId = 0;
+  const waiting = new Map();
+  const send = (o) => { if (!child.stdin.destroyed) child.stdin.write(JSON.stringify(o) + '\n'); };
+  const call = (method, params) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    waiting.set(id, { resolve, reject });
+    send({ id, method, params });
+  });
+  child.on('error', (e) => finish({ error: e.code === 'ENOENT' ? 'no_cli' : 'upstream_error', message: e.message, text }));
+  child.stdin.on('error', () => {});
+  child.stderr.on('data', (b) => { stderr = (stderr + b).slice(-4000); });
+  // 它去读文件、查资料了：之前说的话作废（多半是「我先查一下」这类开场白），回答以查完之后的为准
+  const tool = (s) => { text = ''; if (!over) onStatus(s); };
+  readline.createInterface({ input: child.stdout }).on('line', (line) => {
+    let m;
+    try { m = JSON.parse(line); } catch { return; }
+    if (m.id != null && !m.method) {
+      const w = waiting.get(m.id);
+      if (!w) return;
+      waiting.delete(m.id);
+      if (m.error) w.reject(Object.assign(new Error(String(m.error.message ?? 'rpc')), { rpc: m.error }));
+      else w.resolve(m.result);
+      return;
+    }
+    // 它想问学习者、要权限：页面上没人回答，一律拒绝
+    if (m.id != null && m.method) return send({ id: m.id, error: { code: -32000, message: '学习页面上没人能回答这个请求' } });
+    const p = m.params ?? {};
+    switch (m.method) {
+      case 'item/agentMessage/delta':
+        if (typeof p.delta !== 'string' || !p.delta) return;
+        if (msgId !== p.itemId) {
+          // 新的一段话：上一段没交出去的作废
+          if (text) { text = ''; if (!over) onStatus(''); }
+          msgId = p.itemId;
+        }
+        text += p.delta;
+        if (!over) onDelta(p.delta);
+        return;
+      case 'item/started': {
+        const it = p.item ?? {};
+        if (it.type === 'agentMessage') {
+          if (msgId !== it.id && text) { text = ''; if (!over) onStatus(''); }
+          msgId = it.id;
+        } else if (it.type === 'commandExecution') tool(commandStatus(it));
+        else if (it.type === 'webSearch') tool(searchStatus(it));
+        else if (it.type === 'fileChange') tool('在存 ' + baseName(it.changes?.[0]?.path));
+        else if (it.type === 'mcpToolCall' || it.type === 'dynamicToolCall') tool('在查资料');
+        return;
+      }
+      case 'item/completed': {
+        const it = p.item ?? {};
+        if (it.type === 'agentMessage' && typeof it.text === 'string') final = it.text;
+        // 搜什么，往往搜完才知道
+        else if (it.type === 'webSearch' && (it.query || it.action)) tool(searchStatus(it));
+        return;
+      }
+      case 'error':
+        if (p.willRetry) { if (!over) onStatus('连接断了，在重试'); text = ''; }
+        else lastError = p.error ?? lastError;
+        return;
+      case 'turn/completed': {
+        const turn = p.turn ?? {};
+        const msgs = Array.isArray(turn.items) ? turn.items.filter((x) => x?.type === 'agentMessage' && typeof x.text === 'string') : [];
+        const out = (msgs.length ? msgs[msgs.length - 1].text : '') || final || text;
+        if (turn.status === 'completed') return finish({ text: out, model: usedModel });
+        if (turn.status === 'interrupted') return finish({ error: 'cancelled', text: out });
+        const err = turn.error ?? lastError;
+        return finish({ error: codexError(err), message: errMessage(err), text: out });
+      }
+    }
+  });
+  child.on('close', () => {
+    if (over) return;
+    if (stderr.trim()) console.error(new Date().toISOString(), 'codex app-server：', stderr.trim().slice(-800));
+    const err = lastError;
+    finish(err ? { error: codexError(err), message: errMessage(err), text } : final || text ? { text: final || text, model: usedModel } : { error: errorCode(stderr), message: stderr.trim().slice(-400), text });
+  });
+
+  (async () => {
+    await call('initialize', { clientInfo: { name: 'vibe_learning', title: 'Vibe Learning', version: VERSION }, capabilities: null });
+    send({ method: 'initialized' });
+    // Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 codex 会提示）；没设置好就记进日志，方便查
+    if (process.platform === 'win32' && !codexSandboxLogged) {
+      const r = await call('windowsSandbox/readiness', {}).catch(() => null);
+      codexSandboxLogged = true;
+      if (r?.status && r.status !== 'ready') console.error(new Date().toISOString(), 'Codex 的 Windows 沙箱状态：' + r.status + '。在终端里运行一次 codex，照提示设置沙箱。');
+    }
+    // 学习者自己配的 MCP 服务和技能，在页面上的导师这里都关掉（只这一次，不改他的设置）
+    const conf = await call('config/read', { cwd: workdir }).catch(() => null);
+    const mcp = conf?.config?.mcp_servers && typeof conf.config.mcp_servers === 'object' ? Object.keys(conf.config.mcp_servers) : [];
+    const sk = await call('skills/list', { cwds: [workdir] }).catch(() => null);
+    const skills = new Set(['vibe-learning', 'research-lockstep']);
+    for (const e of Array.isArray(sk?.data) ? sk.data : []) for (const s of Array.isArray(e?.skills) ? e.skills : []) if (typeof s?.name === 'string') skills.add(s.name);
+    const features = Object.fromEntries(CODEX_OFF.map((f) => [f, false]));
+    if (mode === 'none') Object.assign(features, { shell_tool: false, unified_exec: false });
+    const config = {
+      features,
+      web_search: mode === 'none' ? 'disabled' : 'live',
+      mcp_servers: Object.fromEntries(mcp.map((n) => [n, { enabled: false }])),
+      skills: { config: [...skills].map((name) => ({ name, enabled: false })) },
+    };
+    const th = await call('thread/start', {
+      cwd: workdir,
+      ...(model ? { model } : {}),
+      approvalPolicy: 'never',
+      sandbox: mode === 'learn' ? 'workspace-write' : 'read-only',
+      ephemeral: true,
+      baseInstructions: CODEX_SYSTEM + where + (mode !== 'none' && !wide ? CODEX_NARROW(cwd, sourceDirs(cwd)) : ''),
+      config,
+    });
+    if (typeof th?.model === 'string' && th.model) usedModel = th.model;
+    if (over) return;
+    await call('turn/start', {
+      threadId: th.thread.id,
+      input: [{ type: 'text', text: prompt, text_elements: [] }],
+      effort,
+      // 写进 turn 里，学习者自己 config.toml 里的沙箱设置（比如给命令开网）在这里不算数
+      sandboxPolicy: mode === 'learn'
+        ? { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false }
+        : { type: 'readOnly', networkAccess: false },
+    });
+  })().catch((e) => {
+    if (over) return;
+    const msg = String(e?.rpc?.message ?? e?.message ?? e);
+    console.error(new Date().toISOString(), 'codex app-server 没能开始：', msg, stderr.trim().slice(-400));
+    finish({ error: /model/i.test(msg) && /not (found|supported)|unknown|does not exist/i.test(msg) ? 'bad_model' : errorCode(msg + ' ' + stderr), message: msg.slice(0, 400), text });
+  });
+
+  return { done, kill: () => { if (!over) finish({ error: 'cancelled', text }); } };
+}
+
+const baseName = (f) => String(f ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
+const cutText = (v) => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
+// 它运行的命令：Codex 已经认出是读文件、列目录还是搜索
+function commandStatus(it) {
+  const a = Array.isArray(it.commandActions) ? it.commandActions[0] : null;
+  if (a?.type === 'read') return '在读 ' + (a.name || baseName(a.path));
+  if (a?.type === 'search') return a.query ? '在搜「' + cutText(a.query) + '」' : '在搜文件';
+  if (a?.type === 'listFiles') return '在找文件';
+  // 往文件里写（cat > 速查.md <<EOF、tee 速查.md、Set-Content 速查.md）
+  const w = /(?:^|[\s;&|])(?:>>?|tee(?:\s+-a)?|Set-Content|Out-File)\s*(?:-(?:Path|FilePath)\s+)?['"]?([^\s'"<>|;&]+)/i.exec(String(it.command ?? ''));
+  if (w && !/^\/dev\//.test(w[1])) return '在存 ' + baseName(w[1]);
+  return '在查资料';
+}
+function searchStatus(it) {
+  const a = it.action ?? {};
+  if (a.type === 'open_page' || a.type === 'find_in_page') { try { return '在看网页 ' + new URL(a.url).host; } catch { return '在看网页'; } }
+  const q = it.query || a.query || (Array.isArray(a.queries) ? a.queries[0] : '');
+  return q ? '在网上搜「' + cutText(q) + '」' : '在网上查资料';
+}
+// Codex 报的错（codexErrorInfo）换成页面认识的几种
+function codexError(err) {
+  if (!err) return 'upstream_error';
+  const info = err.codexErrorInfo;
+  const key = typeof info === 'string' ? info : info && typeof info === 'object' ? Object.keys(info)[0] : '';
+  const status = info && typeof info === 'object' ? info[key]?.httpStatusCode : null;
+  if (key === 'unauthorized' || status === 401 || status === 403) return 'session_expired';
+  if (['usageLimitExceeded', 'rateLimitExceeded', 'serverOverloaded', 'sessionBudgetExceeded'].includes(key) || status === 429) return 'rate_limited';
+  if (key === 'contextWindowExceeded') return 'prompt_too_large';
+  if (key === 'modelNotFound') return 'bad_model';
+  if (['httpConnectionFailed', 'responseStreamConnectionFailed', 'responseStreamDisconnected', 'responseTooManyFailedAttempts'].includes(key)) return status >= 500 ? 'upstream_error' : 'network';
+  return errorCode([err.message, err.additionalDetails].filter(Boolean).join(' '));
+}
+const errMessage = (err) => String([err?.message, err?.additionalDetails].filter(Boolean).join('：') || '').slice(0, 400);
+
 function toolStatus(name, input) {
   const i = input ?? {};
   const base = (f) => String(f ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -597,11 +831,11 @@ function flatten(turns) {
 
 function errorCode(msg) {
   const s = String(msg ?? '');
-  if (/not logged in|log ?in|\/login|auth|credential|api key|401/i.test(s)) return 'session_expired';
-  // 连不上 Anthropic：多半是网络或代理
-  if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|Unable to connect|fetch failed|network|socket hang up|timed? ?out/i.test(s)) return 'network';
+  if (/not logged in|log ?in|\/login|unauthori[sz]ed|auth|credential|api key|401/i.test(s)) return 'session_expired';
+  // 连不上 Anthropic / OpenAI：多半是网络或代理
+  if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|Unable to connect|fetch failed|network|socket hang up|timed? ?out|stream disconnected|error sending request|proxy/i.test(s)) return 'network';
   if (/rate.?limit|usage limit|limit reached|overloaded|429|529/i.test(s)) return 'rate_limited';
-  if (/prompt is too long|too long|context length/i.test(s)) return 'prompt_too_large';
+  if (/prompt is too long|too long|context (length|window)/i.test(s)) return 'prompt_too_large';
   return 'upstream_error';
 }
 

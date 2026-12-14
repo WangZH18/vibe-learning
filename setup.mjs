@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 装好以后做的事：install.sh 最后运行它。图标坏了、程序挪了地方，也可以单独运行：node setup.mjs
-//   1. 确认 Claude Code 在、登录了
+//   1. 确认 Claude Code 或 Codex 在（都在就照 VIBE_LEARNING_BACKEND / settings.json 的 backend 选，默认 Claude Code）
 //   2. 在「应用程序」里做「Vibe Learning」图标（mac/make-app.mjs）
 //   3. 桌面上放一个指向它的快捷方式
 //   4. 打开它：服务在后台开起来，浏览器打开首页
@@ -13,6 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setupWindows } from './windows/setup.mjs';
 import { dataHome } from './home.mjs';
+import { backendsFound, saveBackendChoice } from './platform.mjs';
 
 if (process.platform === 'win32') {
   setupWindows();
@@ -33,14 +34,17 @@ if (process.platform !== 'darwin') {
   process.exit(1);
 }
 
-// 1. Claude Code
+// 1. Claude Code 或 Codex
 let claude = '';
 try { claude = execFileSync('/bin/sh', ['-c', 'command -v claude'], { encoding: 'utf8' }).trim(); } catch { /* 没有 */ }
-if (!claude) {
-  console.error('找不到 Claude Code（claude 命令）。先装好它并登录，再运行一次。');
+const found = backendsFound();
+if (!claude && !found.codex) {
+  console.error('找不到 Claude Code（claude 命令），也找不到 Codex（codex 命令）。先装好其中一个并登录，再运行一次。');
   process.exit(1);
 }
-try {
+const backend = saveBackendChoice(DATA, found);
+if (backend === 'codex') notes.push('页面上的 AI 用的是 Codex（数据目录 settings.json 的 backend）。');
+if (claude) try {
   const st = JSON.parse(execFileSync(claude, ['auth', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }));
   if (st && st.loggedIn === false) notes.push('Claude Code 还没登录：在终端运行 claude，照提示登录一次，再回来用。');
 } catch { /* 老版本没有这条命令，不管它 */ }
@@ -87,7 +91,7 @@ console.log(`
 
 怎么用
   1. 在首页写一句想学的东西，按回车。AI 一边讲一边画图；有先后的事，图会分几页，点「下一步」往下翻。
-  2. 哪一段没看懂，用鼠标选中它，点「问 Claude」，问答会挂在旁边。
+  2. 哪一段没看懂，用鼠标选中它，点「问 AI」，问答会挂在旁边。
   3. 想看看自己懂没懂：鼠标移到回答上，点右上角的复述图标，用自己的话讲一遍，AI 会把你讲的画出来，帮你改对。
 
 要知道的
