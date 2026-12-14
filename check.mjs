@@ -56,6 +56,8 @@ const fixture = {
     // 论文里的公式：文字里的 $…$ 和 $$…\\tag{1}$$ 用 KaTeX 排，编号贴右边；formula 的 tag 也是；代码里的 $ 和「5 $」不算公式；
     // 只写了一个反斜杠的 \theta（JSON 里读出来是制表符）也认得出
     { t: 'text', md: '覆盖成本 $c_j$，代码 `echo $PATH`，5 $ 和 10 $ 不是公式，$\theta$ 也要排好。\n\n$$\\min \\sum_{j} c_j x_j \\tag{1}$$' },
+    // 中文里的加粗：结尾的 ** 前面是全角括号、后面紧跟着字，按标准 Markdown 不算加粗，页面上会露出 **
+    { t: 'text', md: '这就是论文提出**嵌套模型（Nested Model）**的出发点，**「引号」**也是，`a**b**c` 是代码，2**3 不是加粗。' },
     { t: 'view', kind: 'formula', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }], read: '每一样至少盖住一次。' },
     { t: 'saved', path: 'files/样例.md', note: '说明' },
     // 一步步的图、截图、折叠块（课程里用的）
@@ -175,6 +177,8 @@ const runner = `<script>
         const d = tag.closest('.katex-display').getBoundingClientRect();
         if (Math.abs(d.right - tag.getBoundingClientRect().right) > 2 || d.width < tag.closest('.md, .fm').getBoundingClientRect().width - 2) out.push({ where, kind: '公式编号没贴着右边', detail: text(tag) });
       }
+      const b = [...document.querySelectorAll('#stream .a-text')].find((el) => el.textContent.includes('论文提出'));
+      if (!b || b.querySelectorAll('strong').length !== 2 || b.textContent.replace(/a\\*\\*b\\*\\*c|2\\*\\*3/g, '').includes('**') || !(b.querySelector('code')?.textContent || '').includes('a**b**c')) out.push({ where, kind: '中文里的加粗没排出来，露出了 **', detail: b ? text(b) : '' });
       if (document.querySelectorAll('#stream .katex-display .tag').length < 2) out.push({ where, kind: '公式编号没排出来', detail: '' });
     }
     if (window.__BAD) out.push({ where, kind: '画的图里的脚本跑起来了', detail: '' });
