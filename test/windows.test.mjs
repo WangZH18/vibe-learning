@@ -53,7 +53,10 @@ test('Windows: 安装、中文空格路径、后台启停、流式问答和持�
   await new Promise(r => probe.listen(0, '127.0.0.1', r));
   const port = probe.address().port;
   await new Promise(r => probe.close(r));
-  const env = { ...process.env, VIBE_LEARNING_HOME: data, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_NO_OPEN: '1', VIBE_LEARNING_CLAUDE: shim, VIBE_LEARNING_APP_DIR: path.join(temp, 'launcher'), VIBE_LEARNING_DESKTOP: '' };
+  const env = { ...process.env, VIBE_LEARNING_HOME: data, VIBE_LEARNING_PORT: String(port), VIBE_LEARNING_NO_OPEN: '1', VIBE_LEARNING_CLAUDE: shim, VIBE_LEARNING_APP_DIR: path.join(temp, 'launcher'), VIBE_LEARNING_DESKTOP: '', VIBE_LEARNING_SKILL_HOME: path.join(temp, 'home') };
+  // 安装会把测试用的数据目录写进程序文件夹的 data-home.txt：测完放回原样，不然真正的学习记录就找不到了
+  const homeFile = path.join(here, 'data-home.txt');
+  const homeBefore = fs.existsSync(homeFile) ? fs.readFileSync(homeFile) : null;
   const command = (...args) => execFileSync(process.execPath, args, { cwd: here, env, windowsHide: true, encoding: 'utf8', timeout: 25000 });
   const base = 'http://127.0.0.1:' + port;
   const headers = { Origin: base, 'Content-Type': 'application/json' };
@@ -62,6 +65,8 @@ test('Windows: 安装、中文空格路径、后台启停、流式问答和持�
     const launcher = path.join(env.VIBE_LEARNING_APP_DIR, 'Start Vibe Learning.ps1');
     assert.equal(fs.readFileSync(launcher).subarray(0,3).toString('hex'), 'efbbbf');
     assert.ok(fs.existsSync(path.join(env.VIBE_LEARNING_APP_DIR, 'Vibe Learning.lnk')));
+    assert.ok(fs.existsSync(path.join(env.VIBE_LEARNING_APP_DIR, '更新 Vibe Learning.lnk')));
+    assert.ok(fs.existsSync(path.join(env.VIBE_LEARNING_SKILL_HOME, '.agents', 'skills', 'vibe-learning', 'app-dir.txt')), '登记了 Codex 的 skill');
     execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', launcher], { env, windowsHide:true, timeout:10000 });
     let ready = false;
     for (let i=0;i<100;i++) {
@@ -109,6 +114,7 @@ test('Windows: 安装、中文空格路径、后台启停、流式问答和持�
     assert.throws(()=>process.kill(agentPid,0), '停止服务时取消正在进行的 AI 请求');
   } finally {
     command('serve.mjs', 'stop');
+    if (homeBefore) fs.writeFileSync(homeFile, homeBefore); else fs.rmSync(homeFile, { force: true });
     // 只删除本测试新建且位于 work/ 下的绝对目录。
     assert.ok(path.resolve(temp).startsWith(path.resolve(work) + path.sep));
     fs.rmSync(temp, { recursive:true, force:true, maxRetries:10, retryDelay:200 });
