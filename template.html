@@ -468,9 +468,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .md .katex-display { font-size: 1.08em; }
 .katex-display > .katex > .katex-html > .tag { padding-left: 1.5em; }
 .fm-parts dd p { margin: 0; }
-.fm-parts { margin: 0; display: grid; gap: 4px; font-size: 14px; }
-.fm-parts div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
-.fm-parts dt { text-align: right; font-family: var(--f-mono); }
+/* 符号一列：所有行共用一列，宽度跟最宽的符号走（最多占四成），符号再长就在自己的格子里横向滚动，不压到右边的解释 */
+.fm-parts { margin: 0; display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 6px 12px; align-items: baseline; font-size: 14px; }
+.fm-parts div { display: contents; }
+.fm-parts dt { text-align: right; font-family: var(--f-mono); min-width: 2em; overflow-x: auto; overflow-y: hidden; }
 .fm-parts dd { margin: 0; color: var(--ink-2); }
 
 /* ---------- 课程：一集一页。预习、学、复习三段，每一块是一个白框；时间能点，点了视频跳过去 ---------- */
