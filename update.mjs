@@ -253,7 +253,7 @@ async function main(args) {
       from = p;
     }
     if (!zip) {
-      console.log('从 GitHub 下载最新版……');
+      console.log('先试试直接从 GitHub 下载……');
       zip = await tryDownload();
       if (zip) from = zipUrl();
     }
@@ -268,7 +268,7 @@ async function main(args) {
         const since = Date.now();
         openInBrowser(zipUrl());
         const wait = Number(process.env.VIBE_LEARNING_WAIT) || 600;
-        console.log(`仓库是私有的，用浏览器下载：已经打开 ${zipUrl()}\n浏览器里登录着 GitHub 就会直接下载（没登录先登录）。下好以后这里会自己接着装，最多等 ${Math.round(wait / 60)} 分钟……`);
+        console.log(`仓库是私有的，用浏览器下载：已经打开 ${zipUrl()}\n浏览器里登录着 GitHub 就会直接下载（没登录先登录）。下好以后这里会自己接着装，最多等 ${Math.max(1, Math.round(wait / 60))} 分钟……`);
         const got = await waitForZip(dirs, since, wait);
         if (!got) throw new Error('没等到下载好的 ZIP。下好以后运行：node update.mjs <下好的 ZIP>');
         zip = got.zip;
