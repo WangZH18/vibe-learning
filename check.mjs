@@ -283,6 +283,21 @@ const runner = `<script>
       st.querySelector('[data-stmove="1"]').click();
       const on = [...st.querySelectorAll('.st-frame')].findIndex((f) => f.classList.contains('on'));
       if (on !== 1) out.push({ where: '一步步的图', kind: '点「下一步」没翻到第二张', detail: String(on) });
+      // 图比窗口高：滚到图的开头，「下一步」也要在窗口里点得到（贴在窗口底边）
+      const sc = document.getElementById('stream-scroll');
+      const fr = st.querySelector('.st-frame');
+      fr.style.minHeight = (sc.clientHeight * 2) + 'px';
+      sc.scrollTop += st.getBoundingClientRect().top - sc.getBoundingClientRect().top;
+      const nb = st.querySelector('[data-stmove="1"]').getBoundingClientRect();
+      const box = sc.getBoundingClientRect();
+      if (nb.bottom > box.bottom + 1 || nb.top < box.top) out.push({ where: '一步步的图', kind: '图比窗口高时，要滑到图下面才点得到「下一步」', detail: Math.round(nb.top - box.bottom) + 'px' });
+      // 左右方向键也能翻：翻回第一张
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+      const on2 = [...st.querySelectorAll('.st-frame')].findIndex((f) => f.classList.contains('on'));
+      if (on2 !== 0) out.push({ where: '一步步的图', kind: '按左方向键没翻回上一张', detail: String(on2) });
+      st.querySelector('[data-stmove="1"]').click();
+      fr.style.minHeight = '';
+      sc.scrollTop = 0;
       if (!course()) { if (window.__VL_COURSE) out.push({ where: '课程', kind: '这是课程项目，开头那一页却没画成这一集的笔记', detail: '' }); return; }
       // 笔记里有几段（预习、复习，以前做的还有学），页面上就分几段；顶栏只列这几段
       const want = [...new Set((window.__VL_PARTS || []))];

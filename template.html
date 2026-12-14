@@ -632,6 +632,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .st-bar { grid-area: 2 / 1; }
 .st-cap { font-size: 15.5px; color: var(--ink); }
 .st-bar { display: flex; align-items: center; gap: 10px; }
+/* 图比窗口高时，「上一步」「下一步」贴在窗口底边，不用滑到图下面去点；图看完了它回到图下面 */
+.st-bar { position: sticky; bottom: 0; z-index: 2; padding: 6px 0; background: var(--sheet); }
 .st-dots { display: flex; gap: 6px; flex: 1; justify-content: center; }
 .st-dot { width: 9px; height: 9px; padding: 0; border: 0; border-radius: 50%; background: var(--rule); cursor: pointer; }
 .st-dot.on { background: var(--accent); }
@@ -2436,6 +2438,21 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   $('map-close').addEventListener('click', closeMap);
   $('modal-close').addEventListener('click', () => { $('modal').hidden = true; });
   $('modal').addEventListener('click', (e) => { if (e.target === $('modal')) $('modal').hidden = true; });
+  // 左右方向键翻一步步的图：翻的是窗口里露出最多的那一张（在输入框里打字时不管）
+  document.addEventListener('keydown', (e) => {
+    if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const box = $('stream-scroll').getBoundingClientRect();
+    let best = null, most = 0;
+    for (const st of document.querySelectorAll('#stream .st')) {
+      const r = st.getBoundingClientRect();
+      const seen = Math.min(r.bottom, box.bottom) - Math.max(r.top, box.top);
+      if (seen > most && r.width > 0) { most = seen; best = st; }
+    }
+    if (!best) return;
+    e.preventDefault();
+    setStep(best, stepOf(best) + (e.key === 'ArrowRight' ? 1 : -1));
+  });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { $('modal').hidden = true; hideBar(); closeColorPop(); closeMap(); } });
 
   // ---------- 启动 ----------
