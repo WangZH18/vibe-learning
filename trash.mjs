@@ -61,3 +61,84 @@ export function cleanTrash(root, { days = KEEP_DAYS, now = Date.now() } = {}) {
   }
   return gone;
 }
+
+// ---------- 首页上的回收站：列出来、恢复、彻底删除 ----------
+const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+// 回收站里一项的名字：<日期时间>-<项目> 或 <日期时间>-<项目>-备注（旧版的备注没有日期时间）
+function parseName(name) {
+  const m = STAMP.exec(name);
+  const rest = m ? name.slice(m[0].length) : name;
+  const notes = rest.endsWith('-备注');
+  return { slug: notes ? rest.slice(0, -3) : rest, notes };
+}
+// 回收站里直接的一项；名字不对、不存在都不认
+function entryPath(root, name) {
+  name = String(name ?? '');
+  if (!name || name === '.' || name === '..' || /[\\/]/.test(name)) return null;
+  const f = path.join(root, TRASH, name);
+  try { fs.lstatSync(f); return f; } catch { return null; }
+}
+function qaFiles(dir) {
+  try { return fs.readdirSync(path.join(dir, 'qa')).filter((n) => n.endsWith('.json')); } catch { return []; }
+}
+
+// 首页用：最近删的在前。项目：标题、问了几个；备注：哪个项目的、几条、第一条问的什么
+export function listTrash(root, { days = KEEP_DAYS, now = Date.now() } = {}) {
+  let names = [];
+  try { if (fs.lstatSync(path.join(root, TRASH)).isDirectory()) names = fs.readdirSync(path.join(root, TRASH)); } catch { /* 没有回收站 */ }
+  const out = [];
+  for (const name of names) {
+    const f = path.join(root, TRASH, name);
+    let st;
+    try { st = fs.lstatSync(f); } catch { continue; }
+    if (!st.isDirectory()) continue;
+    const at = trashedAt(f);
+    const { slug, notes } = parseName(name);
+    const left = Math.max(0, Math.ceil((at + days * DAY - now) / DAY));
+    if (notes) {
+      const qs = qaFiles(f).map((n) => readJson(path.join(f, 'qa', n))).filter((x) => x && typeof x.q === 'string').sort((a, b) => String(a.at).localeCompare(String(b.at)));
+      const topic = readJson(path.join(root, slug, 'topic.json'));
+      out.push({ name, kind: 'notes', slug, project: topic?.title || '', projectHere: !!topic, count: qs.length, first: qs[0]?.q || '', at: new Date(at).toISOString(), left });
+    } else {
+      const topic = readJson(path.join(f, 'topic.json'));
+      if (!topic) continue; // 不是我们放进来的项目，不列、不动
+      out.push({ name, kind: 'project', slug, title: topic.title || slug, count: qaFiles(path.join(f, 'data')).length, taken: fs.existsSync(path.join(root, slug)), at: new Date(at).toISOString(), left });
+    }
+  }
+  return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+// 恢复：项目挪回数据目录（同名的已经在了就不动）；备注挪回项目的 data/qa/（项目得在，已经有的同名问答不覆盖）
+export function restoreTrash(root, name) {
+  const f = entryPath(root, name);
+  if (!f) return { error: 'not_found' };
+  const { slug, notes } = parseName(path.basename(f));
+  if (!slug || slug.startsWith('.') || slug.startsWith('_')) return { error: 'not_found' };
+  const to = path.join(root, slug);
+  if (!notes) {
+    if (!fs.existsSync(path.join(f, 'topic.json'))) return { error: 'not_found' };
+    if (fs.existsSync(to)) return { error: 'exists' };
+    fs.renameSync(f, to);
+    return { ok: true, slug };
+  }
+  if (!fs.existsSync(path.join(to, 'topic.json'))) return { error: 'no_project' };
+  const qd = path.join(to, 'data', 'qa');
+  fs.mkdirSync(qd, { recursive: true });
+  let moved = 0;
+  for (const n of qaFiles(f)) {
+    if (fs.existsSync(path.join(qd, n))) continue;
+    fs.renameSync(path.join(f, 'qa', n), path.join(qd, n));
+    moved++;
+  }
+  // 都挪回去了就把这一项去掉；有同名没挪的，留着
+  if (!qaFiles(f).length) fs.rmSync(f, { recursive: true, force: true });
+  return { ok: true, slug, moved };
+}
+
+// 彻底删除回收站里的一项（只认回收站里直接的一项，链接只删链接本身）
+export function purgeTrash(root, name) {
+  const f = entryPath(root, name);
+  if (!f) return { error: 'not_found' };
+  fs.rmSync(f, { recursive: true, force: true, maxRetries: 3 });
+  return { ok: true };
+}

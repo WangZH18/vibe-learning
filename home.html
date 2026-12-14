@@ -173,6 +173,23 @@ button, textarea, input { font: inherit; color: inherit; }
 .starters button:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); color: var(--ink); box-shadow: var(--shadow); }
 .starters svg { flex: none; color: var(--accent); }
 .dw svg { display: block; width: 100%; height: auto; max-height: 300px; overflow: visible; fill: var(--ink); font-family: var(--f-body); font-size: 14px; }
+/* 回收站：首页最底下，平时收着；展开是一行一项，能恢复、能彻底删除（彻底删除和删项目一样要点两下）。超过 30 天的服务自己删 */
+#trash summary { cursor: pointer; list-style: none; width: max-content; }
+#trash summary::-webkit-details-marker { display: none; }
+#trash summary::before { content: ''; width: 6px; height: 6px; margin-right: 2px; border: solid currentColor; border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s; align-self: center; }
+#trash[open] summary::before { transform: rotate(45deg); }
+.tlist { display: flex; flex-direction: column; border: 1px solid var(--rule); border-radius: 16px; background: var(--sheet); overflow: hidden; }
+.trow { display: flex; align-items: center; gap: 12px; padding: 11px 16px; }
+.trow + .trow { border-top: 1px solid var(--rule); }
+.trow .kind { color: var(--ink-3); background: color-mix(in srgb, var(--ink) 6%, var(--sheet)); }
+.trow .tt { flex: 1; min-width: 0; }
+.trow b { display: block; font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow span { display: block; color: var(--ink-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trow button { flex: none; border: 1px solid var(--rule); border-radius: 9px; padding: 5px 11px; background: var(--sheet); color: var(--ink-2); font: inherit; font-size: 13px; cursor: pointer; }
+.trow button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 25%, var(--rule)); }
+.trow button.purge:hover, .trow button.purge.arm { color: var(--r-contrast); border-color: color-mix(in srgb, var(--r-contrast) 45%, var(--rule)); }
+.trow button.purge.arm { font-weight: 600; }
+.trow button:disabled { cursor: default; color: var(--ink-3); border-color: var(--rule); font-weight: 400; }
 </style>
 
 <main class="home" id="home">
@@ -198,6 +215,7 @@ button, textarea, input { font: inherit; color: inherit; }
   <p class="status" id="status" hidden></p>
   <section id="projects" hidden><h2 class="list-h">我的学习<small id="pcount"></small></h2><div class="list" id="list"></div></section>
   <section id="models" hidden><h2 class="list-h">思维模型</h2><div class="mlist" id="mlist"></div></section>
+  <details id="trash" hidden><summary class="list-h">回收站<small id="tcount"></small></summary><div class="tlist" id="tlist"></div></details>
 </main>
 <div class="dropzone" id="dropzone" hidden><div><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>松开，带上这些文件</div></div>
 <script src="/_vendor/purify.min.js"></script>
@@ -269,6 +287,7 @@ button, textarea, input { font: inherit; color: inherit; }
     deleting.delete(slug);
     render();
     if (!data.course) renderModels();
+    poll(true); // 删掉的出现在回收站里
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-del]');
@@ -362,6 +381,56 @@ button, textarea, input { font: inherit; color: inherit; }
     fixIds($('mlist'));
   }
   if (!data.course) renderModels();
+
+  // 回收站：删掉的项目和备注。恢复就挪回去；彻底删除点两下才删
+  let purgeArm = null;
+  let purgeTimer = 0;
+  const trashBusy = new Set();
+  const days = (n) => (n <= 0 ? '今天' : n + ' 天后');
+  function renderTrash() {
+    const ts = data.course ? [] : data.trash || [];
+    $('trash').hidden = !ts.length;
+    $('tcount').textContent = ts.length ? ts.length + ' 项' : '';
+    $('tlist').innerHTML = ts.map((t) => {
+      const notes = t.kind === 'notes';
+      const title = notes ? (t.count > 1 ? t.count + ' 条备注：' : '备注：') + (t.first || '') : t.title;
+      const where = notes ? '在「' + (t.project || '已删的项目') + '」里' : t.count ? '问了 ' + t.count + ' 个问题' : '';
+      // 恢复不了的：项目同名的已经在了；备注的项目不在了（先恢复项目）
+      const block = notes ? (!t.projectHere ? '它所在的项目不在了，先恢复项目' : '') : t.taken ? '已经有同名的项目' : '';
+      const busy = trashBusy.has(t.name);
+      return '<div class="trow"><span class="kind">' + svg(notes ? ICON.q : ICON[t.kind] || ICON.topic) + '</span><div class="tt"><b>' + esc(title) + '</b><span>' +
+        esc([where, ago(t.at) + '删的', days(t.left) + '自动清除'].filter(Boolean).join(' · ')) + '</span></div>' +
+        '<button type="button" data-restore="' + esc(t.name) + '"' + (block || busy ? ' disabled' : '') + (block ? ' title="' + esc(block) + '"' : '') + '>恢复</button>' +
+        '<button type="button" class="purge' + (purgeArm === t.name ? ' arm' : '') + '" data-purge="' + esc(t.name) + '"' + (busy ? ' disabled' : '') + '>' + (purgeArm === t.name ? '确定彻底删除' : '彻底删除') + '</button></div>';
+    }).join('');
+  }
+  function armPurge(name) {
+    clearTimeout(purgeTimer);
+    purgeArm = name;
+    if (name) purgeTimer = setTimeout(() => armPurge(null), 5000);
+    renderTrash();
+  }
+  async function trashAct(action, name) {
+    trashBusy.add(name);
+    renderTrash();
+    try {
+      const r = await fetch('/api/trash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, name }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) say(j.error === 'exists' ? '已经有同名的项目，没法恢复。' : j.error === 'no_project' ? '它所在的项目不在了，先恢复项目。' : '没做成，再试一次。');
+      else say('');
+      await poll(true);
+    } catch { say('没连上本机服务。'); }
+    trashBusy.delete(name);
+    renderTrash();
+  }
+  $('trash').addEventListener('click', (e) => {
+    const r = e.target.closest('[data-restore]');
+    const p = e.target.closest('[data-purge]');
+    if (r && !r.disabled) { armPurge(null); trashAct('restore', r.dataset.restore); }
+    if (p && !p.disabled) { if (purgeArm === p.dataset.purge) { armPurge(null); trashAct('purge', p.dataset.purge); } else armPurge(p.dataset.purge); }
+  });
+  document.addEventListener('click', (e) => { if (purgeArm && !e.target.closest('[data-purge]')) armPurge(null); });
+  renderTrash();
 
   const q = $('q');
   const fit = () => { q.style.height = 'auto'; q.style.height = Math.min(200, q.scrollHeight + 2) + 'px'; };
@@ -568,8 +637,8 @@ button, textarea, input { font: inherit; color: inherit; }
   }
 
   // 每隔几秒看一眼：新项目起好了标题就换上；页面代码改了，手上没在写就刷新
-  async function poll() {
-    if (document.visibilityState === 'hidden' || location.protocol === 'file:') return;
+  async function poll(now) {
+    if ((document.visibilityState === 'hidden' && !now) || location.protocol === 'file:') return;
     try {
       const r = await fetch('/api/home', { cache: 'no-store' });
       const j = await r.json();
@@ -578,9 +647,10 @@ button, textarea, input { font: inherit; color: inherit; }
       render();
       renderSpeed();
       if (!data.course) renderModels();
+      renderTrash();
     } catch { /* 服务暂时连不上，下一轮再试 */ }
   }
-  setInterval(poll, 4000);
+  setInterval(() => poll(), 4000);
 })();
 </script>
 </html>
