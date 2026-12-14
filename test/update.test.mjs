@@ -146,9 +146,16 @@ test('从本地文件夹更新整个流程：node update.mjs <文件夹>', () =>
     const out = execFileSync(process.execPath, [path.join(app, 'update.mjs'), src], {
       encoding: 'utf8', env: { ...process.env, VIBE_LEARNING_NO_SETUP: '1', VIBE_LEARNING_PORT: '4197', VIBE_LEARNING_NO_DOWNLOAD: '1' },
     });
-    assert.match(out, /装好了/);
+    assert.match(out, /✓ 换了 \d+ 个文件/);
+    assert.match(out, /更新好了/);
     assert.equal(fs.readFileSync(path.join(app, 'NEW.md'), 'utf8'), '新版');
     assert.equal(fs.readFileSync(path.join(app, 'data-home.txt'), 'utf8'), path.join(app, 'data') + '\n');
+    // 再来一次：一个文件都没变，就说已经是最新版，什么都不动
+    const again = execFileSync(process.execPath, [path.join(app, 'update.mjs'), src], {
+      encoding: 'utf8', env: { ...process.env, VIBE_LEARNING_NO_SETUP: '1', VIBE_LEARNING_PORT: '4197', VIBE_LEARNING_NO_DOWNLOAD: '1' },
+    });
+    assert.match(again, /已经是最新版，什么都没动/);
+    assert.doesNotMatch(again, /换了/);
   } finally {
     fs.rmSync(app, { recursive: true, force: true });
     fs.rmSync(src, { recursive: true, force: true });
