@@ -26,7 +26,16 @@
 
 ## 用哪个 AI
 
-数据目录 `settings.json` 的 `backend`（`"claude"` / `"codex"`）> 环境变量 `VIBE_LEARNING_BACKEND` > 装了哪个用哪个（都装了用 Claude Code）。每次提问都重新看，改了不用重启。Codex 还认 `settings.json` 的 `model`、`effort`（默认 high）。
+数据目录 `settings.json` 的 `backend`（`"claude"` / `"codex"`）> 环境变量 `VIBE_LEARNING_BACKEND` > 装了哪个用哪个（都装了用 Claude Code）。每次提问都重新看，改了不用重启。Codex 还认 `settings.json` 的 `model`、`fastEffort` / `deepEffort` / `effort`、`fastTier`，见下一节。
+
+## 回答速度（Codex）
+
+一个回答的时间几乎全在模型那边（想、搜、写），本机能省的只有零点几秒。所以：
+
+- **快 / 深入**：提问框旁边的开关（只在用 Codex 时出现）。快 = 思考力度 medium + 搜存好的网页（`cached`）；深入 = high + 现抓网页（`live`，或照 `config.toml`）。`settings.json` 可改：`"fastEffort": "low"` 更快，`"deepEffort": "xhigh"` 更深；`"effort"` 写了两档都用它。
+- **预热**：服务总备着一个启动好的 `codex app-server`，提问时直接用，答完在后台再备一个；起好半小时换新的。`VIBE_LEARNING_NO_WARM=1` 关掉。
+- **加急**：`settings.json` 写 `"fastTier": true`，请求里带 `service_tier: "priority"`（OpenAI 的 Fast mode，更快、更贵）。接口不认就自动关掉再问一次，记进 `server.log`。
+- **看时间花在哪**：每个回答在 `server.log` 记一行「回答用时」。`node bench.mjs`（加 `--all` 多测力度 low、不搜两档，`--times 3` 每档问三遍）用你自己的接口实测，列成表；会花额度。
 
 ## Codex 和 Claude Code 的权限差别（老实说）
 
@@ -40,7 +49,7 @@
 
 找 Codex：`VIBE_LEARNING_CODEX` / `install.ps1 -Codex <路径>` > PATH 里的 codex（npm、pnpm 垫片也认）> Codex 桌面应用自带的（`Get-AppxPackage OpenAI.Codex` 的 `app\resources\codex.exe`，再看 `%LOCALAPPDATA%\OpenAI\Codex\bin`）> VS Code 插件自带的。不用另外 npm 装。
 
-网页搜索：默认开着，跟平时的 Codex 一样（`config.toml` 的 `web_search` 写了 cached / live 就照它）。`settings.json` 写 `"webSearch": false` 可以关掉；还没写出字就因为网页搜索报错时，会自动关掉它再试一次，并记进 `server.log`。用自定义接口时 `codex login status` 会说没登录，不影响。
+网页搜索：默认开着。快档用 `cached`，深入档跟平时的 Codex 一样（`config.toml` 的 `web_search` 写了 cached / indexed / live 就照它，写了 disabled 就不搜）。`settings.json` 写 `"webSearch": false` 可以关掉；还没写出字就因为网页搜索报错时，会换一种（cached ↔ live）再试，都不行就关掉，并记进 `server.log`；明说是网页搜索的错，这次服务运行期间就不再试那一种。用自定义接口时 `codex login status` 会说没登录，不影响。
 
 Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 `codex`，照提示设置）。没设置好时服务会在 `server.log` 里记一句。
 

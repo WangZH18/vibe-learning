@@ -98,6 +98,17 @@ Vibe Learning 的页面和回答为什么是现在这样。多数是在真实使
 
 只有一档：Opus，思考力度 high。实测：xhigh 一个问题要三四分钟；high 一般 25 到 40 秒答完，要上网查资料时一分多钟；medium 只快几秒，却常把 JSON 写坏（第一段写成普通文字，或者 SVG 里的引号没转义），页面就丢字、丢图；low 也写坏。
 
+用 Codex 时（本 fork）有两档，提问框旁边一个「快 / 深入」开关，所有项目共用，记在浏览器里：
+
+- **快**（默认）：思考力度 medium，网页搜索用 `cached`（Codex 自己的默认：搜 OpenAI 存好的网页，不现抓）。
+- **深入**：思考力度 high，网页搜索照 `config.toml`，没写用 `live`（现抓网页）。开题在后台跑，用深入。
+
+为什么这么分：一个回答的时间几乎全在模型那边。本机实测（假模型接口，真 Codex 0.177.4）：从收到问题到请求发到模型，原来约 0.1 秒，常驻预热进程后约 0.05 秒；剩下的一两分钟是「思考 + 搜索 + 写」。写的速度由接口（API 提供方）决定，本机改不了；能改的是想多久（力度）和搜什么（现抓网页一次要好几秒，存好的快得多）。Claude Code 那边 medium 会写坏 JSON，Codex 的 medium 要实际看几次图画得对不对；画坏了在 `settings.json` 里写 `"fastEffort": "high"`。Claude Code 后端不显示这个开关，照旧只有一档。
+
+每个回答花的时间记进 `server.log`（「回答用时」一行：进程就绪、开始想、首字、总共、搜了几次、输入 / 缓存 / 思考 / 输出词元），`node bench.mjs` 用学习者自己的接口把同一个问题各档问一遍，列成表。
+
+没做的：每个问题 Codex 都开新会话，它发给模型的 `prompt_cache_key` 每次不一样，OpenAI 的提示缓存不一定命中；Codex 没有开关能固定它（[openai/codex#35300](https://github.com/openai/codex/issues/35300)），一直用同一个会话又会把之前的问答越堆越长，反而慢，所以没动。加急（OpenAI 的 Fast mode，请求里 `service_tier: "priority"`）快不少但更贵，默认不开，`settings.json` 写 `"fastTier": true` 才开，接口不认就自动关掉。
+
 公式照论文的样子排：文字里的 `$…$`、`$$…$$` 和 formula 图都用 KaTeX 排，`\tag{3}`（formula 的 `tag`）把编号贴在最右边。讲他自己的论文时，看公式要能和论文一一对上，所以符号、编号照论文原样。SVG 排不了公式，图里只写符号的名字，公式放进 formula。AI 在 JSON 里常把 `\\frac` 写成 `\frac`，读出来是换页符、制表符，页面在公式里把它们改回反斜杠。
 
 页面用的开源库（marked、DOMPurify、KaTeX）放在 `vendor/`，从本机服务取，不从 CDN 取：网络连不上 CDN 时页面照样能用。
