@@ -9,6 +9,7 @@
 | 上游历史 | 原版 | Tasihi89，截至 a3c73c5（2026-11-18） |
 | 移植 Windows 支持 | `platform.mjs`、`windows/setup.mjs`、`install.ps1`、`test/windows.test.mjs`、`serve.mjs` 等 | yone（[chimestone/vibe-learning@d5a950c](https://github.com/chimestone/vibe-learning/commit/d5a950c4c8fc8ee196e20ab36d2faf559d064bb7)），MIT；去掉了预打包 ZIP |
 | 数据目录可放任意盘 | `home.mjs`、`data-home.txt`、`install.ps1 -DataDir` | 本 fork |
+| 导入项目和论文 | `import.mjs`、`home.html` 的「＋ 文件夹」「＋ 文件」、`serve.mjs` 的 `api/upload`、`api/pick-folder`、`api/prepare`、`topic-spec.md` 最后一节；PDF 转文字用 PDF.js 4.0.379（Apache-2.0，`vendor/pdfjs/`） | 本 fork |
 | Codex 后端 | `serve.mjs` 的 `startCodex()`、`platform.mjs` 的 `codexCommand()` / `pickBackend()` | 改写自上游 `codex` 分支（[Tasihi89/vibe-learning@3f87bd5](https://github.com/Tasihi89/vibe-learning/commit/3f87bd5)，1.1.0-codex），MIT；本 fork 加了自动检测、Windows 寻址和关进程 |
 
 ## 进度（research-lockstep 的 W1、W2）
@@ -20,6 +21,8 @@
 - [ ] **待在真 Windows 上验收**（W1 验收标准）：`install.ps1` 安装、打开、问答、复述都能用；数据不在 C 盘。步骤见下
 - [x] W2：Codex 后端（自动检测 claude / codex；`settings.json` 的 `backend` 或 `install.ps1 -Backend` 可指定；只装 Codex 也能安装）。`test/codex.test.mjs` 用假的 `codex app-server` 测开题、流式问答和权限参数，各平台都跑；真 Codex 0.177.4 实测协议参数被接受（云端网络不通 OpenAI，没跑到出答案）
 - [ ] **W2 待在真 Windows + 真 Codex 上验收**：能问答、能复述、图能画出来；步骤见下
+- [x] 导入项目和论文：首页带上文件夹（只记路径）或文件（传进 `uploads/`），PDF 转成文字放进 `pdf-text/`（Codex 读不了 PDF，Claude Code 读文字也更快），开题先读资料、写项目地图。`test/import.test.mjs` 各平台都跑
+- [ ] **导入待在真 Windows 上验收**：「＋ 文件夹」能弹出系统窗口（弹不出时能粘贴路径）、中文路径、拖进论文 PDF、开题写出 `files/项目地图.md`、第一个回答讲清全貌
 
 ## 用哪个 AI
 

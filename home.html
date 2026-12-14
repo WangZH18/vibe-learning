@@ -65,6 +65,19 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
 .send:active { transform: scale(.94); }
 #q:placeholder-shown ~ .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
 .status { margin: 10px 4px 0; color: var(--ink-3); font-size: 13px; }
+/* 带上自己的资料：文件夹（只记路径）、文件（传上来）。拖进页面也行 */
+#new.has-att #q ~ .send:not(:disabled) { background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+.ask-row.drop { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow); }
+.attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 4px 0; font-size: 13.5px; }
+.attach > button { padding: 4px 10px; border: 1px dashed var(--rule); border-radius: 999px; background: none; color: var(--ink-3); cursor: pointer; transition: border-color .15s, color .15s; }
+.attach > button:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--rule)); color: var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); color: var(--ink-2); }
+.chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+.chip button { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 0 6px; font-size: 15px; line-height: 1; }
+.chip button:hover { color: var(--ink); }
+.pathin { display: flex; gap: 6px; flex: 1 1 100%; }
+.pathin input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: var(--ink); font: inherit; }
+.pathin button { padding: 6px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: var(--ink-2); cursor: pointer; font: inherit; }
 /* 学过的项目：一张一张的卡片，最近问过的在前 */
 .list-h { margin: 52px 4px 12px; color: var(--ink-3); font-size: 13px; font-weight: 500; }
 .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 22px 12px; }
@@ -117,6 +130,13 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     <textarea id="q" rows="1" placeholder="想学什么？" autofocus></textarea>
     <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
   </form>
+  <div class="attach" id="attach">
+    <button type="button" id="add-folder" title="项目、代码、论文所在的文件夹。只读，不复制">＋ 文件夹</button>
+    <button type="button" id="add-files" title="论文 PDF、笔记、代码文件，也可以直接拖进来">＋ 文件</button>
+    <input type="file" id="file-in" multiple hidden>
+    <span id="chips" style="display:contents"></span>
+    <div class="pathin" id="pathin" hidden><input id="path-text" placeholder="文件夹路径，比如 D:\research\my-project"><button type="button" id="path-ok">加上</button></div>
+  </div>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
   <div id="projects" hidden><p class="list-h">我的学习</p><div class="list" id="list"></div></div>
@@ -287,21 +307,142 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   const say = (msg) => { $('status').textContent = msg; $('status').hidden = !msg; };
 
-  // 写了一句话：开一个新项目，跳进去，让它回答这句话
+  // 带上的资料：folders 是这台电脑上的路径（只记下来，AI 直接去读）；files 是要传上来的文件 { file, rel }
+  const att = { folders: [], files: [] };
+  const SKIP = /(^|\/)(\.git|\.svn|node_modules|__pycache__|\.venv|venv|\.idea|\.vscode|\.ipynb_checkpoints|\.pytest_cache|\.mypy_cache|dist|build|target|site-packages)(\/|$)/;
+  const MAX_FILES = 2000;
+  const MAX_TOTAL = 500 * 1024 * 1024;
+  const MAX_ONE = 200 * 1024 * 1024;
+  const size = (n) => (n < 1024 * 1024 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1024 / 1024).toFixed(1) + ' MB');
+  function renderAtt() {
+    const has = att.folders.length + att.files.length > 0;
+    $('new').classList.toggle('has-att', has);
+    q.placeholder = has ? '想先弄懂什么？不写就从全貌讲起' : '想学什么？';
+    // 拖进来的一整个文件夹收成一个标签
+    const groups = new Map();
+    for (const f of att.files) { const top = f.rel.includes('/') ? f.rel.split('/')[0] : ''; const k = top || f.rel; const g = groups.get(k) || { dir: !!top, n: 0, bytes: 0 }; g.n++; g.bytes += f.file.size; groups.set(k, g); }
+    $('chips').innerHTML = att.folders.map((p, i) => '<span class="chip" title="' + esc(p) + '"><span>📁 ' + esc(p) + '</span><button type="button" data-rm-folder="' + i + '" aria-label="去掉">×</button></span>').join('') +
+      [...groups].map(([k, g]) => '<span class="chip"><span>' + (g.dir ? '📁 ' + esc(k) + '（' + g.n + ' 个文件，' + size(g.bytes) + '）' : '📄 ' + esc(k) + '（' + size(g.bytes) + '）') + '</span><button type="button" data-rm-file="' + esc(k) + '" aria-label="去掉">×</button></span>').join('');
+  }
+  function addFiles(list) {
+    let skipped = 0;
+    let total = att.files.reduce((n, f) => n + f.file.size, 0);
+    for (const { file, rel } of list) {
+      const r = (rel || file.name).replace(/^\/+/, '');
+      if (SKIP.test(r) || /(^|\/)\./.test(r) || file.size > MAX_ONE || att.files.length >= MAX_FILES || total + file.size > MAX_TOTAL) { skipped++; continue; }
+      if (att.files.some((f) => f.rel === r)) continue;
+      att.files.push({ file, rel: r });
+      total += file.size;
+    }
+    renderAtt();
+    say(skipped ? '跳过了 ' + skipped + ' 个文件（隐藏文件、依赖和缓存文件夹，或者太大了）。' : '');
+    q.focus();
+  }
+  function addFolder(p) {
+    p = String(p || '').trim().replace(/^["']+|["']+$/g, '');
+    if (!p || att.folders.includes(p)) return;
+    att.folders.push(p);
+    renderAtt();
+    q.focus();
+  }
+  $('add-files').addEventListener('click', () => $('file-in').click());
+  $('file-in').addEventListener('change', () => { addFiles([...$('file-in').files].map((file) => ({ file, rel: file.name }))); $('file-in').value = ''; });
+  // 文件夹：让本机服务弹出系统的选文件夹窗口；弹不出来就让他粘贴路径
+  $('add-folder').addEventListener('click', async () => {
+    if (location.protocol === 'file:') return;
+    $('add-folder').disabled = true;
+    say('在弹出的窗口里选文件夹（没看到的话，看看任务栏）。');
+    // 窗口一直没出来：也可以直接粘贴路径
+    const late = setTimeout(() => { $('pathin').hidden = false; }, 6000);
+    try {
+      const r = await fetch('/api/pick-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json();
+      clearTimeout(late);
+      say('');
+      if (j.path) $('pathin').hidden = true;
+      if (j.path) addFolder(j.path);
+      else if (!j.cancelled) { $('pathin').hidden = false; $('path-text').focus(); }
+    } catch { clearTimeout(late); say('没连上本机服务。'); }
+    $('add-folder').disabled = false;
+  });
+  const pathOk = () => { addFolder($('path-text').value); $('path-text').value = ''; $('pathin').hidden = true; };
+  $('path-ok').addEventListener('click', pathOk);
+  $('path-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); pathOk(); } });
+  $('chips').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.rmFolder != null) att.folders.splice(Number(b.dataset.rmFolder), 1);
+    if (b.dataset.rmFile != null) { const k = b.dataset.rmFile; att.files = att.files.filter((f) => f.rel !== k && !f.rel.startsWith(k + '/')); }
+    renderAtt();
+  });
+  // 拖进页面：文件直接收；文件夹一层层展开，连同里面的路径一起传
+  const readEntry = (entry, out) => new Promise((resolve) => {
+    if (entry.isFile) return entry.file((file) => { out.push({ file, rel: entry.fullPath }); resolve(); }, () => resolve());
+    if (!entry.isDirectory || SKIP.test(entry.fullPath) || /\/\.[^/]*$/.test(entry.fullPath)) return resolve();
+    const reader = entry.createReader();
+    const all = [];
+    const more = () => reader.readEntries(async (batch) => {
+      if (batch.length && all.length + out.length < MAX_FILES) { all.push(...batch); more(); return; }
+      for (const e of all) await readEntry(e, out);
+      resolve();
+    }, () => resolve());
+    more();
+  });
+  let dragDepth = 0;
+  const isFileDrag = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  document.addEventListener('dragenter', (e) => { if (!isFileDrag(e) || data.course) return; dragDepth++; $('new').classList.add('drop'); });
+  document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('new').classList.remove('drop'); } });
+  document.addEventListener('dragover', (e) => { if (isFileDrag(e)) e.preventDefault(); });
+  document.addEventListener('drop', async (e) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    $('new').classList.remove('drop');
+    if (data.course || busy) return;
+    const items = [...(e.dataTransfer.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
+    const out = [];
+    if (items.length) { say('正在读取拖进来的文件……'); for (const it of items) await readEntry(it, out); }
+    else for (const file of e.dataTransfer.files) out.push({ file, rel: file.name });
+    addFiles(out);
+  });
+  if (data.course) $('attach').hidden = true;
+
+  // 写了一句话（或者带了资料）：开一个新项目；有文件就先传上去，再跳进去，让它回答这句话
   let busy = false;
   async function start() {
     const text = q.value.trim();
-    if (!text || busy) return;
+    const imported = att.folders.length + att.files.length > 0;
+    if ((!text && !imported) || busy) return;
     busy = true;
     $('go').disabled = true;
     say('');
+    let step = 'new';
+    let slug = '';
     try {
-      const r = await fetch('/api/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: text }) });
+      const body = { q: text };
+      if (att.folders.length) body.folders = att.folders;
+      if (att.files.length) body.files = true;
+      const r = await fetch('/api/new', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
-      if (!r.ok || !j.slug) throw new Error(j.error || 'new');
-      location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(text);
+      if (!r.ok || !j.slug) { step = j.error === 'folder' ? 'folder' : 'new'; throw new Error(j.error || 'new'); }
+      slug = j.slug;
+      const base = '/' + encodeURIComponent(j.slug) + '/api/';
+      step = 'upload';
+      for (let i = 0; i < att.files.length; i++) {
+        const f = att.files[i];
+        say('正在传文件 ' + (i + 1) + ' / ' + att.files.length + '：' + f.rel);
+        const u = await fetch(base + 'upload?name=' + encodeURIComponent(f.rel), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f.file });
+        if (!u.ok) throw new Error('upload');
+      }
+      if (att.files.length) {
+        say('文件传好了，正在把 PDF 转成文字……');
+        await fetch(base + 'prepare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      }
+      location.href = '/' + encodeURIComponent(j.slug) + '/?ask=' + encodeURIComponent(j.q || text);
     } catch {
-      say(location.protocol === 'file:' ? '没连上本机服务。' : '没开成，再试一次。');
+      // 文件没传完：刚建的半截项目删掉，免得首页多一张一直「正在准备」的卡片
+      if (slug) fetch('/api/project?slug=' + encodeURIComponent(slug), { method: 'DELETE' }).catch(() => {});
+      say(location.protocol === 'file:' ? '没连上本机服务。' : step === 'folder' ? '这个文件夹找不到，检查一下路径。' : step === 'upload' ? '文件没传完，再试一次。' : '没开成，再试一次。');
       busy = false;
       $('go').disabled = false;
     }
