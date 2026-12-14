@@ -9,6 +9,7 @@
 | `server.log` | 服务 | 日志 |
 | `<slug>/topic.json` | 首页开项目时服务写，后台开题再补全 | 项目名、学习者、资料在哪、底稿、起步问题 |
 | `<slug>/data/qa/<id>.json` | 页面写 | 一次问答 |
+| `<slug>/data/pending/<id>.json` | 服务 | 正在答、或答完还没排成问答的一问：`qa`（这一问的记录，没有 `blocks`）、`text`（收到的全文）、`running` / `done`、`error`。页面把它存成 `data/qa/<id>.json` 后服务删掉它 |
 | `<slug>/files/` | 页面上的 AI 写 | 学习者让它存下的资料（Markdown） |
 | `<slug>/uploads/` | 首页新建项目时学习者带上的文件 | 论文 PDF、笔记、代码，原样存着，路径照他拖进来的样子 |
 | `<slug>/pdf-text/` | 服务 | PDF 转出的文字，一页一个「## 第 n 页」：`uploads/…` 是上传的，`<文件夹名>/…` 是 `sources` 文件夹里的。PDF 变了会重转 |
