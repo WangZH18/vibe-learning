@@ -760,6 +760,14 @@ const runner = `<script>
       // 项目自己的问答里要是有第二步问过的，第二步也打勾
       const second = window.__VL_DATA.qa.some((q) => q.route === 1) ? 'done' : 'next';
       if (items.length !== 2 || !items[0].classList.contains('done') || !items[1].classList.contains(second) || (second === 'next' && !items[1].querySelector('[data-sp-ask]'))) out.push({ where: '路线', kind: '路线没打勾、或下一步不对', detail: [...items].map((x) => x.className).join(' / ') });
+      // 不是下一步的也能选：点第一步（问过的），露出「看回答」「再讲一遍」
+      if (items[0]) items[0].click();
+    },
+    () => {
+      const pane = document.getElementById('srcpane');
+      const items = pane.querySelectorAll('.ri');
+      if (!items[0] || !items[0].classList.contains('sel') || !items[0].querySelector('[data-sp-goto]') || !items[0].querySelector('[data-sp-ask]')) out.push({ where: '路线', kind: '点了别的一步，没露出「看回答」「再讲一遍」', detail: items[0] ? items[0].className : '' });
+      if (items[1] && items[1].querySelector('[data-sp-ask]')) out.push({ where: '路线', kind: '选了别的一步，原来那步的按钮还在', detail: '' });
       pane.querySelector('[data-sp-close]').click();
     },
     () => {
@@ -806,7 +814,7 @@ for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000
   const issues = JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
   const seen = new Set();
   const uniq = issues.filter((x) => { const k = x.where + x.kind + x.detail; if (seen.has(k)) return false; seen.add(k); return true; });
-  if (!uniq.length) { console.log(`${label}（${size.replace(',', '×')}）：没问题。自己画的图和现成格式都画出来了，边讲边画的图话在图里、翻过去变淡；备注对齐、能点开、单击能展开成整页、能标颜色；左边的目录只列页、一页一行、备注页缩进、不贴正文；没有备注的页在窗口正中，大窗口里跟着放大；能标记、能取消标记、问题里也能标记、能加新备注；地图一页一块、能跳，标记在地图里、点了能跳到那处标记，按住右键能拖动地图；「返回」能一步步退回去，往上走不多记步，直接打开的备注页一层层往上，退到头带人出项目；复述图标、复述页、收进思维模型、复述合集、新开复述都对；备注能删，点两下才删，连同下面挂着的一起删；「接着可以问」只在最后一个回答下面；「原文 第 4 页」能打开侧栏翻到那一页，路线标对了学过的步，关掉侧栏一切复原。`); continue; }
+  if (!uniq.length) { console.log(`${label}（${size.replace(',', '×')}）：没问题。自己画的图和现成格式都画出来了，边讲边画的图话在图里、翻过去变淡；备注对齐、能点开、单击能展开成整页、能标颜色；左边的目录只列页、一页一行、备注页缩进、不贴正文；没有备注的页在窗口正中，大窗口里跟着放大；能标记、能取消标记、问题里也能标记、能加新备注；地图一页一块、能跳，标记在地图里、点了能跳到那处标记，按住右键能拖动地图；「返回」能一步步退回去，往上走不多记步，直接打开的备注页一层层往上，退到头带人出项目；复述图标、复述页、收进思维模型、复述合集、新开复述都对；备注能删，点两下才删，连同下面挂着的一起删；「接着可以问」只在最后一个回答下面；「原文 第 4 页」能打开侧栏翻到那一页，路线标对了学过的步、哪一步都能选来讲，关掉侧栏一切复原。`); continue; }
   total += uniq.length;
   console.log(`${label}（${size.replace(',', '×')}）：${uniq.length} 处问题`);
   for (const x of uniq) console.log(`- [${x.where}] ${x.kind}${x.detail ? '：' + x.detail : ''}`);
