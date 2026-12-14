@@ -10,21 +10,23 @@ Runs on Windows and Mac, answering with the Claude Code or Codex on your own com
 
 ![Home page: write what you want to learn](docs/images/home.png)
 
-## Using Codex
+## Using Codex / Claude Code
 
-Works with only Codex installed, no Claude Code needed. The Codex desktop app, command line or VS Code extension all work, as long as it answers normally; no extra `npm install` needed.
+Either one is enough. The steps below are written for Codex; where Claude Code differs, it's noted separately.
 
-**1. Pick Codex at install.** Follow "Install → Windows" below and add `-Backend codex` to the install command:
+**1. Choose which one at install.** Follow "Install" below; with Codex, add `-Backend codex` to the install command:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Backend codex
 ```
 
-The installer finds Codex by itself: first `codex` on PATH (npm and pnpm installs count), then the copy bundled with the Codex desktop app, then the one bundled with the VS Code extension. If it still can't find it, pass `-Codex <full path to codex.exe>`. If both Claude Code and Codex are installed and you don't pass `-Backend`, Claude Code is used.
+The Codex desktop app, command line or VS Code extension all work, as long as it answers normally; no extra `npm install` needed. The installer finds it by itself: `codex` on PATH (npm and pnpm installs count), the copy bundled with the Codex desktop app, then the one bundled with the VS Code extension. If it can't, pass `-Codex <full path to codex.exe>`.
 
-**2. On Windows, set up Codex's sandbox once.** Run `codex` once in a terminal and follow the prompts. Without it, answers never arrive, and `server.log` says why.
+- Claude Code: no `-Backend` needed, just be logged in with `claude auth login`; if it isn't found, set the environment variable `VIBE_LEARNING_CLAUDE` to the full path of `claude.exe`. If both are installed and you don't pass `-Backend`, Claude Code is used.
 
-**3. Open it with one sentence in Codex.** Installing registers it as a Codex skill (`~/.agents/skills/vibe-learning`). Start a new Codex conversation and say, for example:
+**2. On Windows, set up Codex's sandbox once** (skip for Claude Code). Run `codex` once in a terminal and follow the prompts. Without it, answers never arrive, and `server.log` says why.
+
+**3. Open it with one sentence in a conversation.** Installing registers it as a skill (Codex: `~/.agents/skills/vibe-learning`; Claude Code: `~/.claude/skills/vibe-learning`). Start a new conversation and say, for example:
 
 ```
 $vibe-learning 讲讲这篇论文 D:\papers\attention.pdf
@@ -32,16 +34,20 @@ $vibe-learning 讲讲这个文件夹里的代码 D:\code\my-project
 用 vibe-learning 讲讲傅里叶变换
 ```
 
-(i.e. "explain this paper / the code in this folder / the Fourier transform".) Codex runs one `node ... serve.mjs --ask ...` command: it starts the service, creates a learning project and opens the learning page in the browser, which starts answering by itself. That command has to run outside the sandbox, so Codex asks you first; just approve. You can also skip Codex and double-click the "Vibe Learning" shortcut to ask on the home page.
+(i.e. "explain this paper / the code in this folder / the Fourier transform".) It runs one `node ... serve.mjs --ask ...` command: it starts the service, creates a learning project and opens the learning page in the browser, which starts answering by itself. Codex has to run that command outside its sandbox, so it asks you first; just approve.
 
-**4. Fast / Deep.** Next to the question box on the learning page there's a switch (shown only when using Codex):
+- Claude Code: use `/vibe-learning` instead of `$vibe-learning`; everything else is the same.
+
+**4. Fast / Deep** (Codex only). Next to the question box on the learning page there's a switch:
 
 | | Effort | Web search | Good for |
 | --- | --- | --- | --- |
 | Fast | medium | cached pages, quicker | follow-ups, rephrasing |
 | Deep | high | live pages, or whatever your `config.toml` says | hard derivations, up-to-date material |
 
-**5. Web search.** On by default. Deep mode behaves like your normal Codex: if `web_search` in `~/.codex/config.toml` is cached / indexed / live it follows that, and if it's disabled there's no search. If your API doesn't support one kind of search and errors right away, it retries with the other kind; if neither works it answers without search and notes it in `server.log`.
+- Claude Code: no switch; every answer uses Opus at high effort, reusing your existing model mapping and login/billing setup. If answers never come back, set `$env:VIBE_LEARNING_EFFORT = 'low'` before running the installer; the launcher remembers it. Lower effort may hurt answers to complex questions.
+
+**5. Web search.** On by default. Codex's Deep mode behaves like your normal Codex: if `web_search` in `~/.codex/config.toml` is cached / indexed / live it follows that, and if it's disabled there's no search. If your API doesn't support one kind of search and errors right away, it retries with the other kind; if neither works it answers without search and notes it in `server.log`.
 
 **6. Fine-tuning: edit `settings.json` in the data folder** (create it if missing); no restart needed:
 
@@ -60,16 +66,17 @@ $vibe-learning 讲讲这个文件夹里的代码 D:\code\my-project
 - `fastEffort` / `deepEffort`: reasoning effort for Fast and Deep; `effort` sets both.
 - `webSearch`: `false` turns web search off.
 - `fastTier`: `true` requests OpenAI's priority tier (faster, pricier); turned off automatically if your API rejects it.
+- Apart from `backend`, these only apply to Codex.
 
 To see where an answer's time goes: `server.log` has one "回答用时" (answer time) line per answer; `node bench.mjs` asks the same question in Fast and Deep through your own API and prints a table (uses quota).
 
 **FAQ**
 
-- **Answers never arrive**: most likely the Codex sandbox isn't set up; do step 2 once. Then check `server.log` in the data folder.
-- **`codex login status` says not logged in**: that's expected when you use your own provider (`model_provider` in `config.toml`); it still works.
-- **"codex not found"**: run `install.ps1 -Backend codex -Codex <full path to codex.exe>` again.
-- **Codex still describes the old version after an update**: start a new Codex conversation so it reads the new skill.
-- **How it differs from Claude Code**: Codex reads files by running read-only commands, and its sandbox doesn't limit where it reads, so "only the project folder" is enforced by the prompt; it can only write to the project's `files/`. See "Codex 和 Claude Code 的权限差别" in [FORK.md](FORK.md).
+- **Answers never arrive**: with Codex, most likely the sandbox isn't set up; do step 2 once. Either way, check `server.log` in the data folder first.
+- **`codex login status` says not logged in**: expected when you use your own provider (`model_provider` in `config.toml`); it still works.
+- **"codex / claude not found"**: for Codex, run `install.ps1 -Backend codex -Codex <full path to codex.exe>` again; for Claude Code, set `VIBE_LEARNING_CLAUDE` and run `install.ps1` again.
+- **The conversation still describes the old version after an update**: start a new conversation so it reads the new skill.
+- **How their permissions differ**: Claude Code only gets file-reading tools and can only read the project folder and the material you gave it; Codex reads files by running read-only commands, and its sandbox doesn't limit where it reads, so "only the project folder" is enforced by the prompt. Both can only write to the project's `files/`. See "Codex 和 Claude Code 的权限差别" in [FORK.md](FORK.md).
 
 ## What it does
 
@@ -106,7 +113,7 @@ To see where an answer's time goes: `server.log` has one "回答用时" (answer 
 You need:
 
 - Node.js 18 or later.
-- Claude Code (logged in with `claude auth login`) or Codex (desktop app or command line, as long as it answers normally). With Codex, add `-Backend codex` to the install command; see "Using Codex" above.
+- Claude Code (logged in with `claude auth login`) or Codex (desktop app or command line, as long as it answers normally). With Codex, add `-Backend codex` to the install command; see "Using Codex / Claude Code" above.
 - No WSL and no admin rights needed.
 
 Steps:
@@ -149,7 +156,7 @@ It takes a minute or two. The browser opens the home page by itself, and a "Vibe
 ## How to use
 
 - **Open**: double-click the "Vibe Learning" shortcut (on Mac, the icon in Applications or on the desktop). The service runs in the background and the browser opens the home page `http://127.0.0.1:4178/`.
-- **Open it with one sentence in Codex or Claude Code**: installing registers it as a skill. Start a new conversation and say "用 vibe-learning 讲讲这篇论文" (explain this paper with vibe-learning) or "用 vibe-learning 讲讲这个文件夹" (explain this folder), or type `$vibe-learning` (`/vibe-learning` in Claude Code). It starts the service, creates a project and opens the learning page in the browser. Codex needs to run this command outside its sandbox and will ask you first; just approve (details in "Using Codex" above).
+- **Open it with one sentence in Codex or Claude Code**: see step 3 of "Using Codex / Claude Code" above.
 - **Learn**: write what you want to learn on the home page and press Enter. When the topic has an order, the picture is split into pages; click "Next" or use the arrow keys.
 - **Explain your own project or paper**: in the home page input, click "文件夹" (folder) to pick your project folder, or "文件" (file), or just drag a paper PDF or notes in, then write what you want to understand first (leave it blank to start from the big picture).
 - **Follow up**: select the part you didn't get with the mouse and click "问 AI" (ask AI).
@@ -172,9 +179,7 @@ It takes a minute or two. The browser opens the home page by itself, and a "Vibe
 ## Advanced settings
 
 - The port defaults to `4178`; set the environment variable `VIBE_LEARNING_PORT` before installing to change it.
-- On Windows, if Claude isn't found, set `VIBE_LEARNING_CLAUDE` to the full path of `claude.exe`; if Codex isn't found, add `-Codex <full path to codex.exe>` to the install command.
-- Which AI to use, Codex's model and effort, and how to measure answer speed (`node bench.mjs`): see [FORK.md](FORK.md).
-- Claude Code requests the Opus tier at high effort by default, reusing your existing model mapping and login/billing setup. If answers never come back, set `$env:VIBE_LEARNING_EFFORT = 'low'` before running the installer; the launcher remembers it. Lower effort may hurt answers to complex questions.
+- Which AI to use, Codex / Claude not found, effort and answer speed: see "Using Codex / Claude Code" above.
 - Self-checks: `npm test` checks start/stop, the Q&A API and updating; `node check.mjs <learning project folder>` checks page interactions with Chrome/Edge (set `CHROME` to choose the browser); `e2e.mjs` calls the real AI and uses quota.
 
 ## Using another AI
