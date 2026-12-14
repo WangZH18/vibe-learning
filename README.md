@@ -2,21 +2,21 @@
 
 想学什么，写一句话。AI 回答你的时候，会一边讲一边把背后的道理画成一张图：有哪几样东西、它们怎么连、背后是哪条规律。看懂了图，你就能自己往下推。
 
-本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code。
+本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code 或 Codex。
 
 > 这是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。出处和改动见 [FORK.md](FORK.md)。
 
 ## Windows 本地版
 
-需要已安装 Node.js 18+、Claude Code，并在终端完成 `claude auth login`。不需要 WSL 或管理员权限。
+需要已安装 Node.js 18+，以及 Claude Code（`claude auth login` 登录过）或 Codex（桌面应用、命令行都行，平时能正常回答就行）。不需要 WSL 或管理员权限。
 
-在 PowerShell 中进入本项目目录，运行：
+把程序解压到你想放的文件夹（叫什么名字都行，比如 `D:\VibeLearning\app`），在 PowerShell 中进入这个文件夹，运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-双击项目目录里的 **Vibe Learning.lnk** 打开，服务在后台运行。需要桌面快捷方式时，安装命令加 `-DesktopShortcut`；仅生成入口、不打开页面时加 `-NoOpen`。
+双击程序文件夹里的 **Vibe Learning** 快捷方式打开，服务在后台运行。需要桌面快捷方式时，安装命令加 `-DesktopShortcut`；仅生成入口、不打开页面时加 `-NoOpen`。
 
 **学习记录放哪**：安装时会问一次，默认不放 C 盘（程序装在 C 盘、电脑又有别的盘时，建议 `D:\VibeLearning\data` 这样的位置），直接回车用建议值；也可以用 `-DataDir D:\VibeLearning\data` 直接指定，加 `-Yes` 不提问。选好的位置写进程序目录的 `data-home.txt`，之后不管怎么启动都用它；环境变量 `VIBE_LEARNING_HOME` 设了就以环境变量为准。想换位置：停掉服务，把旧目录整个搬过去，再用新的 `-DataDir` 运行一次 `install.ps1`。
 
@@ -26,7 +26,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 node serve.mjs stop
 ```
 
-端口默认为 `4178`，安装前可用 `VIBE_LEARNING_PORT` 修改；找不到 Claude 时，用 `VIBE_LEARNING_CLAUDE` 指定 `claude.exe` 完整路径。支持原生安装和标准 npm 安装。默认请求 Opus 档位，沿用 Claude Code 现有的模型映射和登录/计费配置。此适配未接入 Codex 后端，也不自动注册全局 skill。
+**在 Codex、Claude Code 里一句话打开**：安装时会把它登记成 skill（`~/.agents/skills/vibe-learning`，用过 Claude Code 的还有 `~/.claude/skills/vibe-learning`，里面写着程序在哪）。新开一个 Codex 对话，说「用 vibe-learning 讲讲这篇论文」「用 vibe-learning 讲讲这个文件夹」，或者打 `$vibe-learning`，它会开好服务、建项目、在浏览器里打开学习页。它要在沙箱外运行这条命令，会先问你，同意就行。
+
+**更新**：双击程序文件夹里的 **更新 Vibe Learning**（或者在 Codex 里说「更新 Vibe Learning」）。新版直接装进原来的文件夹，不用删旧的、不用解压改名，学习记录、设置、快捷方式都不动。仓库是私有的，它会用浏览器打开下载地址（浏览器里登录着 GitHub 就能下），下好自己接着装；已经下好了 ZIP，也可以 `node update.mjs <ZIP 的路径>`。程序文件夹是 git 克隆的，就用 `git pull`。
+
+端口默认为 `4178`，安装前可用 `VIBE_LEARNING_PORT` 修改；找不到 Claude 时，用 `VIBE_LEARNING_CLAUDE` 指定 `claude.exe` 完整路径。支持原生安装和标准 npm 安装。默认请求 Opus 档位，沿用 Claude Code 现有的模型映射和登录/计费配置。用 Codex 见 [FORK.md](FORK.md)「用哪个 AI」。
 
 验证：`npm test` 检查 Windows 启停和问答接口；`node check.mjs <学习项目目录>` 检查页面交互，自动寻找 Chrome/Edge，也可以通过 `CHROME` 指定。`e2e.mjs` 会调用真实 Claude，消耗额度。下文的原始安装步骤仅适用于 Mac。
 
@@ -87,12 +91,12 @@ curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install
 
 ## 更新和卸载
 
-- **更新**：在 Claude Code 里说「更新 Vibe Learning」，或者再运行一次上面那行安装命令。学习记录不动。
+- **更新**：Windows 双击「更新 Vibe Learning」；Mac 在 Claude Code 里说「更新 Vibe Learning」，或者再运行一次上面那行安装命令。学习记录不动。
 - **卸载**：在 Claude Code 里说「卸载 Vibe Learning」。
 
 ## 想用 Codex 或别的 AI
 
-现在只支持 Claude Code。整个程序只有一处在调用 Claude：`serve.mjs` 里的 `startAgent()`。想换成 Codex 或别的命令行 AI，把这个仓库交给你的 AI，让它先读 `AGENTS.md` 的「换成别的 AI」，照着改这一个函数就行。
+本 fork 已经接上 Codex，见 [FORK.md](FORK.md)。想换成别的命令行 AI：整个程序只有一处在调用 AI，`serve.mjs` 里的 `startAgent()`。把这个仓库交给你的 AI，让它先读 `AGENTS.md` 的「换成别的 AI」，照着改这一个函数就行。
 
 ## 它是怎么运转的
 

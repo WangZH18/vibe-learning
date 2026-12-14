@@ -40,10 +40,12 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 
 | 文件 | 用途 |
 |---|---|
-| `SKILL.md` | Claude Code 的 skill：打开、我想学 X、更新、能读整台电脑、出问题、卸载 |
+| `SKILL.md` | Claude Code 和 Codex 通用的 skill：讲讲 X / 这篇论文 / 这个文件夹（`serve.mjs --ask`）、打开、更新、能读整台电脑、出问题、卸载。只写两家都能照做的指令 |
+| `skill.mjs` | 安装时把 SKILL.md 登记成 skill：在 `~/.agents/skills/vibe-learning/`（Codex）和 `~/.claude/skills/vibe-learning/`（有 `~/.claude` 时）写 SKILL.md 副本（开头写明程序文件夹）和 `app-dir.txt`。那里已有不是我们写的东西就不动 |
+| `update.mjs` | 更新：把最新版装进现在的程序文件夹（git pull、给的 ZIP 或文件夹、直接下载、或用浏览器下载后从「下载」文件夹取），只删 `.vl-files` 里记着、新版没有的文件，再运行 `setup.mjs`。Windows 的「更新 Vibe Learning」快捷方式就是它 |
 | `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs` |
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
-| `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
+| `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`--ask [问题] [--with <路径>]…` 开项目并打开学习页（skill 用），`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `import.mjs` | 导入学习者自己的资料：上传的文件存进 `uploads/`、PDF 在子进程里转成文字放进 `pdf-text/`、弹出系统的选文件夹窗口。也是命令行：`node import.mjs pdf <PDF> <输出.md>` |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
