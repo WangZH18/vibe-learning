@@ -217,6 +217,9 @@ button.trail-i:hover { color: var(--accent); }
 #ask-input:placeholder-shown ~ #btn-send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
 .send.stop { background: var(--ink); color: var(--sheet); }
 #ask-status { margin-top: 6px; }
+/* 快 / 深入的区别：一行小字，跟着选的那档变（学习者要的，2026-12-14） */
+.speed-note { margin: 6px 0 0 4px; }
+.speed-note b { font-weight: 600; color: var(--ink-2); }
 /* 快 / 深入：两个都看得见，现在用的那个是实心的；只在用 Codex 时出现（serve.mjs 的 CODEX_SPEEDS） */
 .seg { flex: none; align-self: center; display: inline-flex; padding: 3px; border-radius: 11px; background: var(--code-bg); }
 .seg button { height: 26px; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); font-size: 12.5px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
@@ -611,6 +614,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
           <button type="submit" class="send" id="btn-send" title="问（Enter）" aria-label="问"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <p class="hint" id="ask-status"></p>
+        <p class="hint speed-note" id="speed-note" hidden></p>
       </div></div>
     </form>
     <div class="mapview" id="mapview" hidden><div class="map-head"><b>地图</b><button type="button" class="btn sm" id="map-close">关闭</button></div><div class="map-scroll" id="map-scroll"></div></div>
@@ -1803,10 +1807,19 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     $('ask-status').hidden = !$('ask-status').textContent;
     renderSpeed();
   }
+  // 两档都写出来，现在用的那档加粗
+  const SPEED_NOTE = {
+    fast: '<b>快</b>：想得少些、查现成的网页缓存，回得快，适合追问和换个说法　·　深入：想得更久、现上网查，适合难的推导，要多等一会儿',
+    deep: '快：想得少些、查现成的网页缓存，回得快，适合追问和换个说法　·　<b>深入</b>：想得更久、现上网查，适合难的推导，要多等一会儿',
+  };
   function renderSpeed() {
     const b = $('btn-speed');
     b.hidden = S.backend !== 'codex';
     b.querySelectorAll('button').forEach((x) => x.setAttribute('aria-checked', String(x.dataset.speed === S.speed)));
+    // 框下面一行小字说清两档的区别；正在回答、连不上时让给状态
+    const note = $('speed-note');
+    note.hidden = b.hidden || !$('ask-status').hidden;
+    note.innerHTML = SPEED_NOTE[S.speed];
   }
   function fit(el, max) {
     el.style.height = 'auto';

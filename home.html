@@ -101,6 +101,8 @@ button, textarea, input { font: inherit; color: inherit; }
 .send:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 .send:active { transform: scale(.94); }
 .ask:not(.has-att):has(#q:placeholder-shown) .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
+.speed-note { margin: 10px 8px 0; color: var(--ink-3); font-size: 12.5px; line-height: 1.6; }
+.speed-note b { font-weight: 600; color: var(--ink-2); }
 .status { margin: 12px 6px 0; color: var(--ink-3); font-size: 13px; }
 /* 带上的资料：一个一个小标签，在输入框里、按钮那排上面 */
 .ask.drop { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow); }
@@ -191,6 +193,7 @@ button, textarea, input { font: inherit; color: inherit; }
       <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </div>
   </form>
+  <p class="speed-note" id="speed-note" hidden></p>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
   <section id="projects" hidden><h2 class="list-h">我的学习<small id="pcount"></small></h2><div class="list" id="list"></div></section>
@@ -484,9 +487,17 @@ button, textarea, input { font: inherit; color: inherit; }
 
   // 快 / 深入：和学习页共用一个选择（记在浏览器里）。只在用 Codex 时出现
   let speed = (() => { try { return localStorage.getItem('vl:speed') === 'deep' ? 'deep' : 'fast'; } catch { return 'fast'; } })();
+  // 两档都写出来，现在用的那档加粗
+  const SPEED_NOTE = {
+    fast: '<b>快</b>：想得少些、查现成的网页缓存，回得快，适合追问和换个说法　·　深入：想得更久、现上网查，适合难的推导，要多等一会儿',
+    deep: '快：想得少些、查现成的网页缓存，回得快，适合追问和换个说法　·　<b>深入</b>：想得更久、现上网查，适合难的推导，要多等一会儿',
+  };
   function renderSpeed() {
     $('speed').hidden = data.backend !== 'codex';
     $('speed').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.speed === speed)));
+    // 框下面一行小字说清两档的区别（学习者要的）
+    $('speed-note').hidden = $('speed').hidden || !!data.course;
+    $('speed-note').innerHTML = SPEED_NOTE[speed];
   }
   $('speed').addEventListener('click', (e) => {
     const b = e.target.closest('[data-speed]');
