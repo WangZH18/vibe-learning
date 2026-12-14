@@ -50,7 +50,8 @@ test('选后端：写了就用写的，没写看装了哪个', () => {
   try {
     const mock = path.join(tmp, 'codex.js');
     fs.writeFileSync(mock, '');
-    const none = { PATH: path.join(tmp, 'empty') };
+    // 只看 PATH：不然这台电脑上真装着的 Claude Code、Codex 应用会被找到
+    const none = { PATH: path.join(tmp, 'empty'), VIBE_LEARNING_PATH_ONLY: '1' };
     assert.equal(pickBackend('codex', none), 'codex');
     assert.equal(pickBackend(undefined, { ...none, VIBE_LEARNING_BACKEND: 'codex' }), 'codex');
     assert.equal(pickBackend('claude', { ...none, VIBE_LEARNING_BACKEND: 'codex' }), 'claude');

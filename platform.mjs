@@ -11,7 +11,8 @@ export function claudeCommand(env = process.env) {
   const candidates = override ? [override] : dirs.flatMap(d => win
     ? [path.join(d, 'claude.exe'), path.join(d, 'claude.cmd')]
     : [path.join(d, 'claude')]);
-  if (!override && win) candidates.push(path.join(os.homedir(), '.local', 'bin', 'claude.exe'));
+  // VIBE_LEARNING_PATH_ONLY=1（测试用）：只看 PATH，不去别的固定位置找
+  if (!override && win && !env.VIBE_LEARNING_PATH_ONLY) candidates.push(path.join(os.homedir(), '.local', 'bin', 'claude.exe'));
   for (const file of candidates) {
     try { if (!fs.statSync(file).isFile()) continue; } catch { continue; }
     if (win && /\.(cmd|bat)$/i.test(file)) {
@@ -44,7 +45,8 @@ export function codexCommand(env = process.env) {
   const win = process.platform === 'win32';
   const override = String(env.VIBE_LEARNING_CODEX ?? '').trim().replace(/^"(.*)"$/, '$1');
   const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
-  if (win) {
+  const extra = win && !env.VIBE_LEARNING_PATH_ONLY;
+  if (extra) {
     const appData = env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
     dirs.push(path.join(appData, 'npm'));
   }
@@ -53,8 +55,8 @@ export function codexCommand(env = process.env) {
     override ? [override] : [],
     dirs.flatMap(d => names.map(n => path.join(d, n))),
     // 桌面应用：版本号在目录名里，升级会变，每次现找
-    win ? () => desktopCodex(env) : [],
-    win ? () => vscodeCodex() : [],
+    extra ? () => desktopCodex(env) : [],
+    extra ? () => vscodeCodex() : [],
   ];
   for (const list of lists) for (const file of typeof list === 'function' ? list() : list) {
     try { if (!fs.statSync(file).isFile()) continue; } catch { continue; }
