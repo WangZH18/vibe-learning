@@ -27,6 +27,7 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 - **带资料开项目**：首页输入框里的「文件夹」「文件」或拖进来。文件夹只记路径进 `sources`（`POST /api/pick-folder` 弹系统窗口选，弹不出就粘贴路径）；文件建好项目后一个个传到 `/<项目>/api/upload`，传完调 `/<项目>/api/prepare`：先把 PDF 转成文字，再开题。开题照 `topic-spec.md` 最后一节先读资料，底稿写成模型和代码的地图，另存 `files/项目地图.md`。
 - **开新项目**：首页写一句话 → `POST /api/new` 建好 `<项目>/topic.json`（带 `preparing`）→ 页面跳到 `/<项目>/?ask=<原话>`，自己开始回答这句话。同时服务在后台（`prepareTopic`）照 `topic-spec.md` 让 AI 起标题、写底稿、找资料、想几个接着问的问题，写回 `topic.json`；页面发现它变了，不刷新就换上新标题。
 - **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`（带上提问框旁边「快 / 深入」的选择），服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）或 Codex（快：medium、搜存好的网页；深入：high、现抓网页）。每个回答的用时记进 `server.log`。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
+- **侧栏**：顶栏的「原文 / 文件 / 路线」打开右边的侧栏：论文交给浏览器自带的 PDF 阅读器、文件夹一层层展开、代码和笔记当纯文字看（`source.mjs`，关着的时候什么都不取）；「路线」是开题时排好的 4 到 8 步（`topic.json` 的 `route`），点「讲这一步」就问，问过、复述过的自动打勾。回答最后一行 `next` 是「接着可以问」的两三句。
 - **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `serve.mjs` 的 `CLAUDE_TOOLS`。
 - **页面自己更新**：开着的页面每两秒问一次 `api/rev`。`template.html`、`home.html`、`answer-spec.md` 改了就刷新；`topic.json` 变了就重新取项目信息。
 
@@ -47,6 +48,7 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`--ask [问题] [--with <路径>]…` 开项目并打开学习页（skill 用），`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `import.mjs` | 导入学习者自己的资料：上传的文件存进 `uploads/`、PDF 在子进程里转成文字放进 `pdf-text/`、弹出系统的选文件夹窗口。也是命令行：`node import.mjs pdf <PDF> <输出.md>` |
+| `source.mjs` | 学习页右边侧栏的资料：列出能看的地方（`uploads/`、`sources` 里的本机路径、`files/`）、一层层列文件夹、找第一篇 PDF、把文件只读地交给页面（PDF 和图片原样给，代码和笔记当纯文字给）。只认这几个地方里的路径，跟着符号链接走到真实位置再比 |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |

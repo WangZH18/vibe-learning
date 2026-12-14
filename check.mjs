@@ -23,7 +23,8 @@ if (lint.errors.length) {
   process.exit(1);
 }
 // 页面从本机服务的 /_vendor/ 取开源库；这里用 file:// 打开，换成 vendor/ 的文件地址
-const pageHtml = renderTopic(dir).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
+// 路线：样例里放两步，样例回答是第一步问的（打勾），第二步是下一步
+const pageHtml0 = renderTopic(dir).replaceAll('"/_vendor/', '"' + pathToFileURL(path.join(HERE, 'vendor')).href + '/');
 const chrome = findBrowser();
 if (!chrome) {
   console.error('找不到 Chrome。装好 Chrome，或者用环境变量 CHROME 指定路径。');
@@ -58,7 +59,7 @@ const fixture = {
     { t: 'text', md: '覆盖成本 $c_j$，代码 `echo $PATH`，5 $ 和 10 $ 不是公式，$\theta$ 也要排好。\n\n$$\\min \\sum_{j} c_j x_j \\tag{1}$$' },
     // 中文里的加粗：结尾的 ** 前面是全角括号、后面紧跟着字，按标准 Markdown 不算加粗，页面上会露出 **
     { t: 'text', md: '这就是论文提出**嵌套模型（Nested Model）**的出发点，**「引号」**也是，`a**b**c` 是代码，2**3 不是加粗。' },
-    { t: 'view', kind: 'formula', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }, { sym: '\\sum_{j \\in E^1} a^1_{ij} x^1_j', means: '数一数，有多少次选中的执勤包含航段 i' }, { sym: '\\ge 1', means: '至少一次' }], read: '每一样至少盖住一次。' },
+    { t: 'view', kind: 'formula', src: '/资料/论文.pdf#page=4', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }, { sym: '\\sum_{j \\in E^1} a^1_{ij} x^1_j', means: '数一数，有多少次选中的执勤包含航段 i' }, { sym: '\\ge 1', means: '至少一次' }], read: '每一样至少盖住一次。' },
     { t: 'saved', path: 'files/样例.md', note: '说明' },
     // 一步步的图、截图、折叠块（课程里用的）
     { t: 'view', kind: 'steps', title: '一步步', alt: '两步', steps: [{ svg: '<svg viewBox="0 0 720 120"><rect x="20" y="20" width="200" height="80" rx="10" style="fill:var(--accent-soft)"/><text x="120" y="66" text-anchor="middle">第一步</text></svg>', md: '第一步的说明' }, { svg: '<svg viewBox="0 0 720 120"><rect x="260" y="20" width="200" height="80" rx="10" style="fill:var(--marker)"/><text x="360" y="66" text-anchor="middle">第二步</text></svg>', md: '第二步的说明，长一点，看看会不会撑出框。' }] },
@@ -68,7 +69,10 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
+    // 接着可以问：只在这一页最后一个回答下面显示
+    { t: 'next', qs: ['接着可以问的第一个问题', '第二个'] },
   ],
+  route: 0,
 };
 // 两条备注：一条从样例回答的开头长出来、里面追问过一次；另一条是备注的备注
 const notes = [
@@ -87,11 +91,15 @@ const retells = [
 ];
 const qas = col('qa').concat([fixture], notes, retells);
 const DATA = { qa: qas };
+const pageHtml = pageHtml0.replace(/(<script type="application\/json" id="topic-data">)([\s\S]*?)(<\/script>)/, (m, a, b, c) => {
+  try { const t = JSON.parse(b); t.route = [{ title: '第一步', note: '样例', ask: '（排版检查用的样例：11 种图）' }, { title: '第二步', note: '还没问', ask: '第二步问什么', src: '/资料/论文.pdf#page=5' }]; return a + JSON.stringify(t).replace(/</g, '\\u003c') + c; } catch { return m; }
+});
 const KINDS = ['draw', 'steps', 'tree', 'web', 'flow', 'compare', 'cause', 'analogy', 'layers', 'instance', 'timeline', 'scale', 'formula'];
 
 const probe = `<script>
 window.__VL_DATA = ${JSON.stringify(DATA).replace(/</g, '\\u003c')};
 window.__VL_ERRORS = [];
+window.__VL_SRC = { roots: [{ path: '/资料', name: '资料', dir: true }], pdf: '/资料/论文.pdf' };
 window.__VL_COURSE = ${JSON.stringify(!!readJson(path.join(dir, 'topic.json'))?.course)};
 window.__VL_PARTS = ${JSON.stringify([...new Set(qas.filter((q) => q.lesson && typeof q.lesson === 'object').sort((x, y) => String(x.at).localeCompare(String(y.at))).map((q) => q.lesson.part))])};
 window.addEventListener('error', (e) => window.__VL_ERRORS.push(String(e.message || e)));
@@ -725,6 +733,41 @@ const runner = `<script>
       if (tag === expectedTagColor('red')) out.push({ where: '浅色 / 深色', kind: '选了深色，页的颜色还是浅色的', detail: tag });
       paper('');
     },
+    // 接着可以问：样例回答（这一页最后一个）下面有，备注卡片里没有
+    () => {
+      const nq = document.querySelector('#main .qa[data-qa="zz-check"] .nextq');
+      if (!nq || !nq.offsetParent || nq.querySelectorAll('[data-nextq]').length !== 2) out.push({ where: '接着可以问', kind: '这一页最后一个回答下面没有「接着可以问」的按钮', detail: '' });
+      if ([...document.querySelectorAll('#rail .nextq')].some((x) => x.offsetParent)) out.push({ where: '接着可以问', kind: '备注卡片里也出了「接着可以问」', detail: '' });
+      const b = document.getElementById('btn-src');
+      if (!b || b.hidden || b.textContent !== '原文') out.push({ where: '侧栏', kind: '有 PDF 时顶栏没有「原文」', detail: b ? b.textContent : '' });
+      const chip = document.querySelector('#main .qa[data-qa="zz-check"] .v-formula .srcref');
+      if (!chip || !/原文 第 4 页/.test(chip.textContent)) { out.push({ where: '侧栏', kind: '带 src 的公式下面没有「原文 第 4 页」', detail: '' }); return; }
+      chip.click();
+    },
+    () => {
+      const pane = document.getElementById('srcpane');
+      if (!pane || pane.hidden || !document.getElementById('app').classList.contains('src-on')) { out.push({ where: '侧栏', kind: '点「原文 第 4 页」侧栏没打开', detail: '' }); return; }
+      const f = pane.querySelector('.sp-view iframe');
+      if (!f || !/page=4/.test(f.getAttribute('src') || '')) out.push({ where: '侧栏', kind: '原文没翻到第 4 页', detail: f ? f.getAttribute('src') : '没有 PDF' });
+      if (innerWidth >= 900 && pane.getBoundingClientRect().width < 300) out.push({ where: '侧栏', kind: '侧栏太窄', detail: String(pane.getBoundingClientRect().width) });
+      const main = document.getElementById('main');
+      if (main && innerWidth >= 900 && main.getBoundingClientRect().right > pane.getBoundingClientRect().left + 1) out.push({ where: '侧栏', kind: '问答被侧栏盖住了', detail: '' });
+      pane.querySelector('[data-sp-tab="route"]').click();
+    },
+    () => {
+      const pane = document.getElementById('srcpane');
+      const items = pane.querySelectorAll('.ri');
+      // 项目自己的问答里要是有第二步问过的，第二步也打勾
+      const second = window.__VL_DATA.qa.some((q) => q.route === 1) ? 'done' : 'next';
+      if (items.length !== 2 || !items[0].classList.contains('done') || !items[1].classList.contains(second) || (second === 'next' && !items[1].querySelector('[data-sp-ask]'))) out.push({ where: '路线', kind: '路线没打勾、或下一步不对', detail: [...items].map((x) => x.className).join(' / ') });
+      pane.querySelector('[data-sp-close]').click();
+    },
+    () => {
+      if (!document.getElementById('srcpane').hidden || document.getElementById('app').classList.contains('src-on')) out.push({ where: '侧栏', kind: '关不上', detail: '' });
+      const toc = document.querySelector('#stream > .toc');
+      if (innerWidth >= 1440 && toc && getComputedStyle(toc).display === 'none') out.push({ where: '侧栏', kind: '关了侧栏，左边的目录没回来', detail: '' });
+      checkStream('关了侧栏以后');
+    },
   ];
   let i = 0;
   function next() {
@@ -751,7 +794,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, label)}`, `--window-size=${size}`, '--virtual-time-budget=30000', '--dump-dom', pathToFileURL(file).href],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, label)}`, `--window-size=${size}`, '--virtual-time-budget=' + (process.env.VT || 30000), '--dump-dom', pathToFileURL(file).href],
       { windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);
@@ -763,10 +806,10 @@ for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000
   const issues = JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
   const seen = new Set();
   const uniq = issues.filter((x) => { const k = x.where + x.kind + x.detail; if (seen.has(k)) return false; seen.add(k); return true; });
-  if (!uniq.length) { console.log(`${label}（${size.replace(',', '×')}）：没问题。自己画的图和现成格式都画出来了，边讲边画的图话在图里、翻过去变淡；备注对齐、能点开、单击能展开成整页、能标颜色；左边的目录只列页、一页一行、备注页缩进、不贴正文；没有备注的页在窗口正中，大窗口里跟着放大；能标记、能取消标记、问题里也能标记、能加新备注；地图一页一块、能跳，标记在地图里、点了能跳到那处标记，按住右键能拖动地图；「返回」能一步步退回去，往上走不多记步，直接打开的备注页一层层往上，退到头带人出项目；复述图标、复述页、收进思维模型、复述合集、新开复述都对；备注能删，点两下才删，连同下面挂着的一起删。`); continue; }
+  if (!uniq.length) { console.log(`${label}（${size.replace(',', '×')}）：没问题。自己画的图和现成格式都画出来了，边讲边画的图话在图里、翻过去变淡；备注对齐、能点开、单击能展开成整页、能标颜色；左边的目录只列页、一页一行、备注页缩进、不贴正文；没有备注的页在窗口正中，大窗口里跟着放大；能标记、能取消标记、问题里也能标记、能加新备注；地图一页一块、能跳，标记在地图里、点了能跳到那处标记，按住右键能拖动地图；「返回」能一步步退回去，往上走不多记步，直接打开的备注页一层层往上，退到头带人出项目；复述图标、复述页、收进思维模型、复述合集、新开复述都对；备注能删，点两下才删，连同下面挂着的一起删；「接着可以问」只在最后一个回答下面；「原文 第 4 页」能打开侧栏翻到那一页，路线标对了学过的步，关掉侧栏一切复原。`); continue; }
   total += uniq.length;
   console.log(`${label}（${size.replace(',', '×')}）：${uniq.length} 处问题`);
   for (const x of uniq) console.log(`- [${x.where}] ${x.kind}${x.detail ? '：' + x.detail : ''}`);
 }
-fs.rmSync(tmp, { recursive: true, force: true });
+if (!process.env.KEEP) fs.rmSync(tmp, { recursive: true, force: true }); else console.error(tmp);
 process.exit(total ? 1 : 0);

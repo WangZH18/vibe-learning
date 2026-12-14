@@ -135,7 +135,8 @@ export function checkTopic(dir) {
 }
 
 function checkBlock(b, at, warnings) {
-  if (!b || !['text', 'view', 'saved', 'img', 'fold'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold`); return; }
+  if (!b || !['text', 'view', 'saved', 'img', 'fold', 'next'].includes(b.t)) { warnings.push(`${at}：t 只能是 text / view / saved / img / fold / next`); return; }
+  if (b.t === 'next' && !(Array.isArray(b.qs) && b.qs.length && b.qs.every(str))) warnings.push(`${at}：next 要有 qs（几句接着可以问的话）`);
   if (b.t === 'text' && !str(b.md)) warnings.push(`${at}：text 缺 md`);
   if (b.t === 'img' && !(Array.isArray(b.items) && b.items.length && b.items.every((it) => str(it?.src)))) warnings.push(`${at}：img 要有 items，每一项要有 src`);
   if (b.t === 'fold' && (!str(b.title) || !str(b.md))) warnings.push(`${at}：fold 要有 title 和 md`);
