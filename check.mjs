@@ -53,6 +53,10 @@ const fixture = {
     { t: 'view', kind: 'timeline', events: [{ when: '2016-02', what: '事件', note: '说明' }, { when: '2020-11', what: '事件二' }] },
     { t: 'view', kind: 'scale', unit: '毫秒', log: true, items: [{ name: '本机', value: 0.1 }, { name: '同城', value: 5 }, { name: '另一个大洲的服务器', value: 180 }] },
     { t: 'view', kind: 'formula', tex: 'E = mc^2', parts: [{ sym: 'E', means: '能量' }, { sym: 'c', means: '光速' }], read: '能量等于质量乘以光速的平方。' },
+    // 论文里的公式：文字里的 $…$ 和 $$…\\tag{1}$$ 用 KaTeX 排，编号贴右边；formula 的 tag 也是；代码里的 $ 和「5 $」不算公式；
+    // 只写了一个反斜杠的 \theta（JSON 里读出来是制表符）也认得出
+    { t: 'text', md: '覆盖成本 $c_j$，代码 `echo $PATH`，5 $ 和 10 $ 不是公式，$\theta$ 也要排好。\n\n$$\\min \\sum_{j} c_j x_j \\tag{1}$$' },
+    { t: 'view', kind: 'formula', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }], read: '每一样至少盖住一次。' },
     { t: 'saved', path: 'files/样例.md', note: '说明' },
     // 一步步的图、截图、折叠块（课程里用的）
     { t: 'view', kind: 'steps', title: '一步步', alt: '两步', steps: [{ svg: '<svg viewBox="0 0 720 120"><rect x="20" y="20" width="200" height="80" rx="10" style="fill:var(--accent-soft)"/><text x="120" y="66" text-anchor="middle">第一步</text></svg>', md: '第一步的说明' }, { svg: '<svg viewBox="0 0 720 120"><rect x="260" y="20" width="200" height="80" rx="10" style="fill:var(--marker)"/><text x="360" y="66" text-anchor="middle">第二步</text></svg>', md: '第二步的说明，长一点，看看会不会撑出框。' }] },
@@ -160,6 +164,16 @@ const runner = `<script>
       if (svg.querySelector('script, image, foreignObject, [onclick]')) out.push({ where, kind: '画的图里脚本或外部资源没去掉', detail: '' });
       for (const m of svg.querySelectorAll('[marker-end]')) { const id = (m.getAttribute('marker-end').match(/#([^)]+)/) || [])[1]; if (!id || !svg.querySelector('[id="' + id + '"]')) out.push({ where, kind: '画的图里箭头找不到', detail: id || '' }); }
       if (svg.getBoundingClientRect().width > svg.closest('.view-fig').getBoundingClientRect().width + 2) out.push({ where, kind: '画的图比回答区宽', detail: '' });
+    }
+    if (where === '学习流') {
+      const t = [...document.querySelectorAll('#stream .a-text')].find((el) => el.textContent.includes('覆盖成本'));
+      if (!t || t.querySelectorAll('.katex').length < 3 || ['$$', '$c_j', 'min \\sum'].some((x) => t.textContent.includes(x))) out.push({ where, kind: '文字里的公式没排出来', detail: t ? text(t) : '' });
+      else if (!(t.querySelector('code')?.textContent || '').includes('echo $PATH') || !t.textContent.includes('5 $ 和 10 $')) out.push({ where, kind: '代码里或钱数的 $ 被当成了公式', detail: text(t) });
+      for (const tag of document.querySelectorAll('#stream .katex-display .tag')) {
+        const d = tag.closest('.katex-display').getBoundingClientRect();
+        if (Math.abs(d.right - tag.getBoundingClientRect().right) > 2 || d.width < tag.closest('.md, .fm').getBoundingClientRect().width - 2) out.push({ where, kind: '公式编号没贴着右边', detail: text(tag) });
+      }
+      if (document.querySelectorAll('#stream .katex-display .tag').length < 2) out.push({ where, kind: '公式编号没排出来', detail: '' });
     }
     if (window.__BAD) out.push({ where, kind: '画的图里的脚本跑起来了', detail: '' });
     pageScroll(where);
@@ -695,7 +709,7 @@ const runner = `<script>
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-check-'));
 const file = path.join(tmp, 'index.html');
-fs.writeFileSync(file, pageHtml.replace('<div class="app"', probe + '\n<div class="app"').replace(/<\/html>\s*$/, runner + '\n</html>\n'));
+fs.writeFileSync(file, pageHtml.replace('<div class="app"', () => probe + '\n<div class="app"').replace(/<\/html>\s*$/, () => runner + '\n</html>\n'));
 
 let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
