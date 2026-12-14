@@ -48,7 +48,7 @@ function source(root, slug, topic) {
   // 项目自己文件夹里的（uploads/、pdf-text/）不算导入的文件夹；它们在 sources 里写的是绝对路径
   const own = path.join(root, slug);
   const folders = arr(topic.sources).map((s) => (str(s?.path) ? s.path : ''))
-    .filter((p) => p && !/^(uploads|pdf-text)[\\/]?$/.test(p) && path.resolve(own, p) !== own && !path.resolve(own, p).startsWith(own + path.sep));
+    .filter((p) => p && !/^(uploads|pdf-text)[\\/]?$/.test(p) && !(path.isAbsolute(p) && (path.resolve(p) === own || path.resolve(p).startsWith(own + path.sep))));
   const base = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
   if (pdfs.length) return { kind: 'paper', src: pdfs[0].replace(/\.pdf$/i, '') + (pdfs.length > 1 ? ' 等 ' + pdfs.length + ' 篇' : '') };
   if (folders.length) return { kind: 'code', src: base(folders[0]) + (folders.length > 1 ? ' 等 ' + folders.length + ' 个文件夹' : '') };
