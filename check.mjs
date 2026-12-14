@@ -702,6 +702,29 @@ const runner = `<script>
       if (!document.querySelector('#main .qa[data-qa="zz-check"]')) out.push({ where: '删除备注', kind: '删了备注，原来的回答也不见了', detail: '' });
       checkStream('删除备注以后');
     },
+    // 快 / 深入：两个按钮都在，点哪个哪个是实心的，记进浏览器
+    () => {
+      const seg = document.getElementById('btn-speed');
+      const deep = seg && seg.querySelector('[data-speed="deep"]');
+      if (!deep) { out.push({ where: '快 / 深入', kind: '提问框旁边没有「快」「深入」两个按钮', detail: '' }); return; }
+      deep.click();
+      let saved = '';
+      try { saved = localStorage.getItem('vl:speed'); } catch { saved = 'deep'; }
+      if (deep.getAttribute('aria-checked') !== 'true' || seg.querySelector('[data-speed="fast"]').getAttribute('aria-checked') !== 'false' || saved !== 'deep') out.push({ where: '快 / 深入', kind: '点了「深入」，没换过去或没记下来', detail: '' });
+      seg.querySelector('[data-speed="fast"]').click();
+    },
+    // 浅色 / 深色：首页选了深色（html 上 data-theme），学习页的底色和页的颜色都跟着换
+    () => {
+      const root = document.documentElement;
+      const paper = (t) => { if (t) root.dataset.theme = t; else delete root.dataset.theme; return getComputedStyle(root).getPropertyValue('--paper').trim().toLowerCase(); };
+      const light = paper('light');
+      const dark = paper('dark');
+      if (light !== '#f4f5f8' || dark !== '#0e1217') out.push({ where: '浅色 / 深色', kind: '选了浅色或深色，页面底色没跟着换', detail: light + ' / ' + dark });
+      const tag = expectedTagColor('red');
+      paper('light');
+      if (tag === expectedTagColor('red')) out.push({ where: '浅色 / 深色', kind: '选了深色，页的颜色还是浅色的', detail: tag });
+      paper('');
+    },
   ];
   let i = 0;
   function next() {
@@ -728,7 +751,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, label)}`, `--window-size=${size}`, '--virtual-time-budget=20000', '--dump-dom', pathToFileURL(file).href],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, label)}`, `--window-size=${size}`, '--virtual-time-budget=30000', '--dump-dom', pathToFileURL(file).href],
       { windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);

@@ -40,6 +40,21 @@ function readQAs(root, slug) {
       .map((n) => readJson(path.join(root, slug, 'data', 'qa', n))).filter((q) => q && str(q.q));
   } catch { return []; /* 还没有问答 */ }
 }
+// 首页卡片左上角：这个项目讲的是什么（论文、代码、话题）、资料是哪个。只看上传文件夹的第一层和 sources，不往下翻
+function source(root, slug, topic) {
+  let ups = [];
+  try { ups = fs.readdirSync(path.join(root, slug, 'uploads'), { withFileTypes: true }); } catch { /* 没传文件 */ }
+  const pdfs = ups.filter((e) => e.isFile() && /\.pdf$/i.test(e.name)).map((e) => e.name);
+  // 项目自己文件夹里的（uploads/、pdf-text/）不算导入的文件夹；它们在 sources 里写的是绝对路径
+  const own = path.join(root, slug);
+  const folders = arr(topic.sources).map((s) => (str(s?.path) ? s.path : ''))
+    .filter((p) => p && !/^(uploads|pdf-text)[\\/]?$/.test(p) && !(path.isAbsolute(p) && (path.resolve(p) === own || path.resolve(p).startsWith(own + path.sep))));
+  const base = (p) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  if (pdfs.length) return { kind: 'paper', src: pdfs[0].replace(/\.pdf$/i, '') + (pdfs.length > 1 ? ' 等 ' + pdfs.length + ' 篇' : '') };
+  if (folders.length) return { kind: 'code', src: base(folders[0]) + (folders.length > 1 ? ' 等 ' + folders.length + ' 个文件夹' : '') };
+  if (ups.length) return { kind: 'code', src: ups[0].name + (ups.length > 1 ? ' 等 ' + ups.length + ' 项' : '') };
+  return { kind: 'topic', src: '' };
+}
 export function listTopics(root) {
   return topicDirs(root).map((slug) => {
     const topic = readJson(path.join(root, slug, 'topic.json')) ?? {};
@@ -57,6 +72,8 @@ export function listTopics(root) {
       last: last ? last.q : '',
       at: qas[qas.length - 1]?.at || topic.createdAt || '',
       preparing: !!topic.preparing,
+      retells: retold.size,
+      ...source(root, slug, topic),
       // 课程项目：属于哪门课、第几集。首页把同一门课的几集收成一张卡片，点进去是这门课的页
       course: topic.course && str(topic.course.name) ? { id: str(topic.course.id) ? topic.course.id : topic.course.name, name: topic.course.name, no: topic.course.no, total: topic.course.total, teacher: topic.course.teacher || '', duration: topic.course.duration || '' } : null,
     };
