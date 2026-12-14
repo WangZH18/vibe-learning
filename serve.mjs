@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
 import { cleanFolder, saveUpload, syncPdfText, pickFolder } from './import.mjs';
 import { sourceRoots, allowedSource, listSource, firstPdf, sendSource } from './source.mjs';
+import { TRASH, KEEP_DAYS, trashStamp, cleanTrash } from './trash.mjs';
 
 // 数据目录：见 home.mjs（环境变量 VIBE_LEARNING_HOME > 程序目录的 data-home.txt > ~/.vibe-learning）
 // 端口：环境变量 VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
@@ -41,7 +42,7 @@ const APP = 'vibe-learning';
 // 旧版本的服务也认，好把它换掉
 const OLD_APPS = ['visual-learning'];
 // 服务自己的代码改过，打开时就重启服务
-const CODE = String(Math.max(...['serve.mjs', 'render.mjs', 'platform.mjs', 'home.mjs', 'import.mjs', 'source.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
+const CODE = String(Math.max(...['serve.mjs', 'render.mjs', 'platform.mjs', 'home.mjs', 'import.mjs', 'source.mjs', 'trash.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
 
 const COLS = ['qa'];
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -187,7 +188,15 @@ function serve() {
     console.log(`${new Date().toISOString()} Vibe Learning 已启动：${BASE}/（数据目录 ${ROOT}）`);
     // 用 Codex 的话，先备好一个进程，第一个问题就不用等它起来
     setTimeout(warmCodex, 1000).unref();
+    // 回收站里挪进来超过 30 天的永久删掉：现在一次，服务一直开着的话每 12 小时再一次
+    setTimeout(emptyOldTrash, 3000).unref();
+    setInterval(emptyOldTrash, 12 * 60 * 60 * 1000).unref();
   });
+}
+
+function emptyOldTrash() {
+  const gone = cleanTrash(ROOT);
+  if (gone.length) console.log(new Date().toISOString(), `回收站里超过 ${KEEP_DAYS} 天的永久删了：`, gone.join('、'));
 }
 
 async function handle(req, res) {
@@ -293,11 +302,12 @@ async function handle(req, res) {
       return json(res, 200, { ok: true });
     }
     case 'DELETE doc': {
-      // 学习页上删掉的备注：不真删，挪进数据目录的 _deleted/<项目>-备注/，删错了挪回 <项目>/data/ 就回来了（和删项目一样）
+      // 学习页上删掉的备注：不真删，挪进数据目录的 _deleted/<日期时间>-<项目>-备注/，删错了挪回 <项目>/data/ 就回来了（和删项目一样）。
+      // 超过 30 天自动永久删掉，见 trash.mjs
       const f = docFile(data, p.get('path'));
       if (!f) return json(res, 400, { error: 'path' });
       if (fs.existsSync(f)) {
-        const to = path.join(ROOT, '_deleted', slug + '-备注', path.relative(data, f));
+        const to = path.join(ROOT, TRASH, trashStamp() + '-' + slug + '-备注', path.relative(data, f));
         fs.mkdirSync(path.dirname(to), { recursive: true });
         fs.renameSync(f, to);
       }
@@ -437,7 +447,7 @@ function syncSources(dir) {
 
 // ---------- 删项目 ----------
 // 首页卡片上的「删除」：整个项目挪进数据目录的 _deleted/<日期时间>-<项目>/，首页就不列了；
-// 删错了，把它挪回数据目录、去掉前面的日期时间就回来了。还在给它开题、回答的 AI 先停掉。
+// 删错了，把它挪回数据目录、去掉前面的日期时间就回来了；超过 30 天自动永久删掉（trash.mjs）。还在给它开题、回答的 AI 先停掉。
 // 课程的一集不在这里删：它是照一门课的笔记做出来的，首页上也是一门课一张卡片
 function deleteTopic(res, slug) {
   slug = String(slug ?? '');
@@ -445,10 +455,7 @@ function deleteTopic(res, slug) {
   if (!SLUG.test(slug) || !fs.existsSync(path.join(dir, 'topic.json'))) return json(res, 404, { error: 'not_found' });
   if (readJson(path.join(dir, 'topic.json'))?.course) return json(res, 409, { error: 'course' });
   for (const run of RUNS.get(dir) ?? []) run.kill();
-  const d = new Date();
-  const p2 = (n) => String(n).padStart(2, '0');
-  const stamp = `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
-  const to = path.join(ROOT, '_deleted', stamp + '-' + slug);
+  const to = path.join(ROOT, TRASH, trashStamp() + '-' + slug);
   fs.mkdirSync(path.dirname(to), { recursive: true });
   fs.renameSync(dir, to);
   console.log(new Date().toISOString(), '删了项目', slug, '→', path.relative(ROOT, to));

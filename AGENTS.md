@@ -48,6 +48,7 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`--ask [问题] [--with <路径>]…` 开项目并打开学习页（skill 用），`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `import.mjs` | 导入学习者自己的资料：上传的文件存进 `uploads/`、PDF 在子进程里转成文字放进 `pdf-text/`、弹出系统的选文件夹窗口。也是命令行：`node import.mjs pdf <PDF> <输出.md>` |
+| `trash.mjs` | 回收站 `_deleted/`：删项目、删备注时起的带日期时间的名字；服务启动时（之后每 12 小时）把挪进来超过 30 天的永久删掉，只动 `_deleted/` 里面 |
 | `source.mjs` | 学习页右边侧栏的资料：列出能看的地方（`uploads/`、`sources` 里的本机路径、`files/`）、一层层列文件夹、找第一篇 PDF、把文件只读地交给页面（PDF 和图片原样给，代码和笔记当纯文字给）。只认这几个地方里的路径，跟着符号链接走到真实位置再比 |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
