@@ -7,7 +7,7 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { pickBackend, codexCommand, saveBackendChoice } from '../platform.mjs';
+import { pickBackend, codexCommand, saveBackendChoice, shimTarget } from '../platform.mjs';
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -63,6 +63,30 @@ test('选后端：写了就用写的，没写看装了哪个', () => {
     assert.equal(saveBackendChoice(data, { claude: true, codex: true }, { VIBE_LEARNING_BACKEND: 'codex' }), 'codex');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'settings.json'), 'utf8')), { readAnywhere: true, backend: 'codex' });
     assert.equal(saveBackendChoice(data, { claude: true, codex: true }, {}), 'codex');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('认得出 npm / pnpm 的命令垫片包的是哪个 codex.js', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl shim 中文-'));
+  try {
+    const js = path.join(tmp, 'store', 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+    fs.mkdirSync(path.dirname(js), { recursive: true });
+    fs.writeFileSync(js, '');
+    const bin = path.join(tmp, 'bin');
+    fs.mkdirSync(bin);
+    // pnpm 风格：垫片里写着相对路径
+    const cmd = path.join(bin, 'codex.cmd');
+    fs.writeFileSync(cmd, '@ECHO off\r\nendLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%~dp0\\..\\store\\node_modules\\@openai\\codex\\bin\\codex.js" %*\r\n'.replaceAll('\\', path.sep));
+    assert.equal(shimTarget(cmd), js);
+    const ps1 = path.join(bin, 'codex.ps1');
+    fs.writeFileSync(ps1, '& "$basedir/../store/node_modules/@openai/codex/bin/codex.js" $args');
+    assert.equal(shimTarget(ps1), js);
+    // npm 风格：旁边就有 node_modules
+    const npm = path.join(tmp, 'store', 'codex.cmd');
+    fs.writeFileSync(npm, '');
+    assert.equal(shimTarget(npm), js);
+    fs.writeFileSync(cmd, '@echo off\r\n');
+    assert.equal(shimTarget(cmd), null);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 

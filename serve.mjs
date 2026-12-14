@@ -739,7 +739,8 @@ function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
     if (mode === 'none') Object.assign(features, { shell_tool: false, unified_exec: false });
     const config = {
       features,
-      web_search: mode === 'none' ? 'disabled' : 'live',
+      // 用第三方接口（中转）时可能不支持网页搜索：settings.json 里写 "webSearch": false 关掉
+      web_search: mode === 'none' || set.webSearch === false ? 'disabled' : 'live',
       mcp_servers: Object.fromEntries(mcp.map((n) => [n, { enabled: false }])),
       skills: { config: [...skills].map((name) => ({ name, enabled: false })) },
     };

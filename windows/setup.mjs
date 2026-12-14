@@ -8,7 +8,7 @@ import { dataHome, readHomeFile, writeHomeFile } from '../home.mjs';
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export function setupWindows() {
   const found = backendsFound();
-  if (!found.claude && !found.codex) throw new Error('找不到 Claude Code（claude），也找不到 Codex（codex）。先装好其中一个并登录，再运行 install.ps1。');
+  if (!found.claude && !found.codex) throw new Error('找不到 Claude Code（claude），也找不到 Codex（codex）。在 PowerShell 里运行 (Get-Command codex).Source 看 codex 在哪，再运行 install.ps1 -Backend codex -Codex <那个路径>。');
   const data = path.resolve(dataHome(process.env, here));
   const backend = saveBackendChoice(data, found);
   if (backend === 'claude') {
@@ -20,7 +20,7 @@ export function setupWindows() {
     try {
       const out = String(codexSync(['login', 'status'], { encoding: 'utf8', timeout: 20000, stdio: ['ignore', 'pipe', 'pipe'] }));
       console.log('Codex：' + out.trim().split(/\r?\n/).pop());
-    } catch { console.warn('Codex 好像还没登录：先在终端运行 codex login（或直接运行 codex 照提示登录）。'); }
+    } catch { console.warn('没确认 Codex 的登录状态。用 API key 的话没关系，只要在终端里直接运行 codex 能正常回答就行。'); }
   }
   // 记进程序目录，之后不带环境变量启动（快捷方式、别的工具直接跑 serve.mjs）也用同一个目录
   if (readHomeFile(here) !== data) writeHomeFile(data, here);

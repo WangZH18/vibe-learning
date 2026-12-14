@@ -37,27 +37,64 @@ export function claudeSync(args, options = {}) {
   return execFileSync(command.file, [...command.args, ...args], { windowsHide: true, ...options });
 }
 
-// Codex：npm 装的是 codex.cmd（Windows）或 codex（软链），真正的入口是 @openai/codex/bin/codex.js；也认独立安装的 codex.exe。
+// Codex：npm、pnpm、nvm 装的是 codex.cmd / codex.ps1（Windows）或 codex（软链），真正的入口是 @openai/codex/bin/codex.js；
+// 也认独立安装的 codex.exe 和 VS Code 的 Codex 插件自带的 codex.exe。VIBE_LEARNING_CODEX 可以指定完整路径（install.ps1 会把 PowerShell 找到的写进去）。
 export function codexCommand(env = process.env) {
   const win = process.platform === 'win32';
-  const override = env.VIBE_LEARNING_CODEX;
+  const override = String(env.VIBE_LEARNING_CODEX ?? '').trim().replace(/^"(.*)"$/, '$1');
   const dirs = (env.PATH || env.Path || '').split(path.delimiter).filter(Boolean);
-  const candidates = override ? [override] : dirs.flatMap(d => win
-    ? [path.join(d, 'codex.exe'), path.join(d, 'codex.cmd')]
-    : [path.join(d, 'codex')]);
+  if (win) {
+    const appData = env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+    dirs.push(path.join(appData, 'npm'));
+  }
+  const names = win ? ['codex.exe', 'codex.cmd', 'codex.ps1'] : ['codex'];
+  const candidates = override ? [override] : [...dirs.flatMap(d => names.map(n => path.join(d, n))), ...(win ? vscodeCodex() : [])];
   for (const file of candidates) {
     try { if (!fs.statSync(file).isFile()) continue; } catch { continue; }
-    if (/\.js$/i.test(file)) return { file: process.execPath, args: [file] };
-    if (win && /\.(cmd|bat)$/i.test(file)) {
-      const js = path.join(path.dirname(file), 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
-      if (fs.existsSync(js)) return { file: process.execPath, args: [js] };
-      continue;
+    if (/\.[cm]?js$/i.test(file)) return { file: process.execPath, args: [file] };
+    if (win && /\.(cmd|bat|ps1)$/i.test(file)) {
+      const js = shimTarget(file);
+      if (js) return { file: process.execPath, args: [js] };
+      // 认不出包的是什么：交给 cmd / PowerShell 去跑（参数只有 app-server 这类固定的词，提示词走标准输入）
+      if (/\.ps1$/i.test(file)) return { file: 'powershell.exe', args: ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file] };
+      return { file: env.ComSpec || 'cmd.exe', args: ['/d', '/c', file] };
     }
     return { file, args: [] };
   }
-  const e = new Error('找不到可运行的 Codex。请先安装（npm i -g @openai/codex）并登录，或用 VIBE_LEARNING_CODEX 指定 codex 的完整路径。');
+  const e = new Error('找不到可运行的 Codex。请先安装（npm i -g @openai/codex）并登录；装了还报这个，在 PowerShell 里运行 (Get-Command codex).Source 看它在哪，再用 install.ps1 -Codex <那个路径> 安装。');
   e.code = 'ENOENT';
   throw e;
+}
+
+// npm / pnpm / nvm 的命令垫片：旁边的 node_modules 里有 codex.js，或者垫片里写着它的路径
+export function shimTarget(file) {
+  const dir = path.dirname(file);
+  const near = path.join(dir, 'node_modules', '@openai', 'codex', 'bin', 'codex.js');
+  if (fs.existsSync(near)) return near;
+  let text = '';
+  try { text = fs.readFileSync(file, 'utf8'); } catch { return null; }
+  for (const m of text.matchAll(/["']?([^"'\r\n]*?[\\/]@openai[\\/]codex[\\/]bin[\\/]codex\.js)/g)) {
+    const raw = m[1].replace(/^.*?(%~?dp0%?|\$basedir)[\\/]?/i, '');
+    const js = path.isAbsolute(raw) ? raw : path.resolve(dir, raw);
+    if (fs.existsSync(js)) return js;
+  }
+  return null;
+}
+
+// VS Code（含 Cursor 等）的 Codex 插件自带的 codex.exe，取最新的一个
+function vscodeCodex() {
+  const out = [];
+  for (const base of ['.vscode', '.cursor', '.windsurf'].map(d => path.join(os.homedir(), d, 'extensions'))) {
+    let list = [];
+    try { list = fs.readdirSync(base).filter(n => /^openai\.chatgpt-/i.test(n)).sort().reverse(); } catch { continue; }
+    for (const ext of list) {
+      const bin = path.join(base, ext, 'bin');
+      let arch = [];
+      try { arch = fs.readdirSync(bin).filter(n => /^windows/i.test(n)); } catch { continue; }
+      for (const a of arch) out.push(path.join(bin, a, 'codex.exe'));
+    }
+  }
+  return out;
 }
 
 export function spawnCodex(args, options = {}) {
