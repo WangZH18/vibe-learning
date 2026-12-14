@@ -2,7 +2,7 @@
 
 ## 本地 Windows 分支
 
-Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShell 启动入口和 `.lnk`；默认数据目录为项目 `data/`。调试或停止时要使用相同的 `VIBE_LEARNING_HOME` 与端口。Mac 安装说明仍适用于 Mac。
+Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShell 启动入口和 `.lnk`；数据目录的取法集中在 `home.mjs`：`VIBE_LEARNING_HOME` > 程序目录的 `data-home.txt`（安装时写入，默认不在 C 盘）> `~/.vibe-learning/`。调试或停止时端口要一致。Mac 安装说明仍适用于 Mac。
 
 系统差异在 `platform.mjs` 和 `windows/setup.mjs`，包含 CLI 寻址、旧版隔离参数兼容、连接配置继承和浏览器查找。不要将提示词拼进 shell，不要把认证信息写到项目。平台修改后跑 `npm test`；页面检查用 `node check.mjs <项目目录>`，自动找 Chrome/Edge；真实问答用隔离的数据目录跑 `e2e.mjs`，会消耗额度。测试素材和日志放 `work/`，学习数据不进 Git。
 

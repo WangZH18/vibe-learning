@@ -1,9 +1,9 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { claudeSync } from '../platform.mjs';
+import { dataHome, readHomeFile, writeHomeFile } from '../home.mjs';
 
 const here = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export function setupWindows() {
@@ -12,7 +12,12 @@ export function setupWindows() {
     const status = JSON.parse(claudeSync(['auth', 'status'], { encoding: 'utf8', timeout: 20000 }));
     if (status.loggedIn === false) console.warn('Claude Code 尚未登录，请先在终端运行 claude auth login。');
   } catch { console.warn('未确认登录状态；提问前请确认 Claude Code 可用。'); }
-  const data = process.env.VIBE_LEARNING_HOME || path.join(os.homedir(), '.vibe-learning');
+  const data = path.resolve(dataHome(process.env, here));
+  // 记进程序目录，之后不带环境变量启动（快捷方式、别的工具直接跑 serve.mjs）也用同一个目录
+  if (readHomeFile(here) !== data) writeHomeFile(data, here);
+  if (/^[A-Za-z]:/.test(data) && /^c:/i.test(data) && !process.env.VIBE_LEARNING_ALLOW_C) {
+    console.warn('提醒：学习记录在 C 盘（' + data + '）。想换到别的盘，重新运行 install.ps1 -DataDir D:\\VibeLearning\\data。');
+  }
   const appDir = process.env.VIBE_LEARNING_APP_DIR || here;
   fs.mkdirSync(data, { recursive: true });
   fs.mkdirSync(appDir, { recursive: true });

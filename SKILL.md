@@ -13,10 +13,10 @@ description: 打开 Vibe Learning：一个在本机网页里学东西的小程�
 
 Windows 上先用以下流程，后文的 `open`、`.app`、`bash install.sh` 只用于 Mac。
 
-- 安装或重新生成启动入口：在项目目录运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`。脚本使用现有 Node.js 和 Claude Code，在项目中生成快捷方式，学习记录默认保存在项目的 `data/`；已有环境变量 `VIBE_LEARNING_HOME` 时沿用它。
+- 安装或重新生成启动入口：在项目目录运行 `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1`。脚本使用现有 Node.js 和 Claude Code，在项目中生成快捷方式，安装时问学习记录放哪（默认不在 C 盘，可用 `-DataDir` 指定），写进程序目录的 `data-home.txt`；已有环境变量 `VIBE_LEARNING_HOME` 时以它为准。
 - 打开：双击项目目录的 `Vibe Learning.lnk`，或用 PowerShell 运行项目的 `Start Vibe Learning.ps1`。不要直接调用 Mac 的 `open` 命令。
 - 新建学习项目：启动后用 PowerShell 的 `Invoke-RestMethod` 向 `/api/new` POST JSON，带 `Origin: http://127.0.0.1:4178`。用 `ConvertTo-Json` 编码用户问题，不手拼命令。用 `Start-Process` 打开返回的 slug 页面及 URL 编码后的问题。
-- 排错：用和启动入口一致的 `VIBE_LEARNING_HOME`、`VIBE_LEARNING_PORT` 运行 `node serve.mjs run`；`VIBE_LEARNING_CLAUDE` 可指定 `claude.exe` 完整路径。
+- 排错：运行 `node serve.mjs run`（数据目录自动从 `data-home.txt` 读，端口改过就带上同样的 `VIBE_LEARNING_PORT`）；`VIBE_LEARNING_CLAUDE` 可指定 `claude.exe` 完整路径。
 - 更新：这是本地适配分支，不运行上游 Mac 安装脚本。先检查本地改动，再合并上游更新并运行测试；用 `install.ps1` 重建入口。
 - 卸载：用相同数据目录与端口执行 `node serve.mjs stop`，移除启动入口。学习数据是否删除另行询问。
 

@@ -15,12 +15,14 @@ import path from 'node:path';
 import os from 'node:os';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
+import { dataHome } from './home.mjs';
 import { openBrowser, spawnClaude, claudeIsolationArgs, claudeEnvironment } from './platform.mjs';
 import { fileURLToPath } from 'node:url';
 import { HERE, SLUG, embed, renderTopic, codeRev, listTopics, listModels } from './render.mjs';
 
-// 数据目录和端口：环境变量 VIBE_LEARNING_HOME、VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
-const ROOT = process.env.VIBE_LEARNING_HOME || process.env.VISUAL_LEARNING_HOME || path.join(os.homedir(), '.vibe-learning');
+// 数据目录：见 home.mjs（环境变量 VIBE_LEARNING_HOME > 程序目录的 data-home.txt > ~/.vibe-learning）
+// 端口：环境变量 VIBE_LEARNING_PORT 可以换（VISUAL_LEARNING_* 是旧名字，也认）
+const ROOT = dataHome();
 const PORT = Number(process.env.VIBE_LEARNING_PORT || process.env.VISUAL_LEARNING_PORT) || 4178;
 const HOST = '127.0.0.1';
 const BASE = `http://${HOST}:${PORT}`;
@@ -31,7 +33,7 @@ const APP = 'vibe-learning';
 // 旧版本的服务也认，好把它换掉
 const OLD_APPS = ['visual-learning'];
 // 服务自己的代码改过，打开时就重启服务
-const CODE = String(Math.max(...['serve.mjs', 'render.mjs', 'platform.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
+const CODE = String(Math.max(...['serve.mjs', 'render.mjs', 'platform.mjs', 'home.mjs'].map((f) => fs.statSync(path.join(HERE, f)).mtimeMs)));
 
 const COLS = ['qa'];
 const ID = /^[A-Za-z0-9_-]{1,80}$/;

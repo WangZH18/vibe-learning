@@ -14,12 +14,13 @@
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
 ```
 
-双击项目目录里的 **Vibe Learning.lnk** 打开，服务在后台运行。需要桌面快捷方式时，安装命令加 `-DesktopShortcut`；仅生成入口、不打开页面时加 `-NoOpen`。默认学习记录放在本项目的 `data/`，不会上传到代码仓库。已有学习记录时，先将环境变量 `VIBE_LEARNING_HOME` 指向原数据目录再安装。
+双击项目目录里的 **Vibe Learning.lnk** 打开，服务在后台运行。需要桌面快捷方式时，安装命令加 `-DesktopShortcut`；仅生成入口、不打开页面时加 `-NoOpen`。
+
+**学习记录放哪**：安装时会问一次，默认不放 C 盘（程序装在 C 盘、电脑又有别的盘时，建议 `D:\VibeLearning\data` 这样的位置），直接回车用建议值；也可以用 `-DataDir D:\VibeLearning\data` 直接指定，加 `-Yes` 不提问。选好的位置写进程序目录的 `data-home.txt`，之后不管怎么启动都用它；环境变量 `VIBE_LEARNING_HOME` 设了就以环境变量为准。想换位置：停掉服务，把旧目录整个搬过去，再用新的 `-DataDir` 运行一次 `install.ps1`。
 
 停止本地版：
 
 ```powershell
-$env:VIBE_LEARNING_HOME = Join-Path $PWD 'data'
 node serve.mjs stop
 ```
 

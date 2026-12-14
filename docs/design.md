@@ -4,7 +4,7 @@
 
 保留 Claude Code 后端与原有页面，在 `platform.mjs` 集中处理 CLI 发现、浏览器打开和 Chrome/Edge 查找。原生可执行文件直接启动；npm 的 `.cmd` shim 转而使用同目录的 `cli.js`，不经 cmd.exe 拼接提示词，避免中文、空格和 shell 元字符破坏参数。
 
-Windows 安装脚本在原项目生成带 UTF-8 BOM 的 PowerShell 启动入口及快捷方式，后台进程隐藏控制台，不依赖 Windows Script Host。默认数据保存在项目 `data/`，使本地版可独立迁移；显式指定的数据目录和端口写入启动入口。全局 skill 注册、桌面快捷方式和更换 AI 后端不作为默认行为。Mac 安装流程保持原入口。
+Windows 安装脚本在原项目生成带 UTF-8 BOM 的 PowerShell 启动入口及快捷方式，后台进程隐藏控制台，不依赖 Windows Script Host。数据目录在安装时选定（默认不在 C 盘），写进程序目录的 `data-home.txt`，`home.mjs` 统一解析：环境变量 > `data-home.txt` > `~/.vibe-learning/`；显式指定的端口写入启动入口。全局 skill 注册、桌面快捷方式和更换 AI 后端不作为默认行为。Mac 安装流程保持原入口。
 
 启动 Claude 时按 CLI 能力检测隔离参数。支持 `--safe-mode` 就沿用；旧版使用空 `--setting-sources`、禁用技能以及显式禁用 Hooks/记忆、排除 CLAUDE.md。工具列表、`dontAsk` 权限和 `--strict-mcp-config` 不变。不是直接删掉未知参数后带着用户自定义配置运行。
 
