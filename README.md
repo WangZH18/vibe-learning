@@ -10,6 +10,67 @@
 
 ![首页：写一句想学的](docs/images/home.png)
 
+## 用 Codex
+
+只装了 Codex、没有 Claude Code 也能用。Codex 的桌面应用、命令行、VS Code 插件都行，平时能正常回答就行，不用另外 `npm install`。
+
+**1. 安装时选 Codex。** 照下面「安装 → Windows」做，安装命令加上 `-Backend codex`：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Backend codex
+```
+
+安装程序会自己找 Codex：先看 PATH 里的 `codex`（npm、pnpm 装的都认），再找 Codex 桌面应用自带的那份，最后找 VS Code 插件自带的。实在找不到，加 `-Codex <codex.exe 的完整路径>` 指定。电脑上 Claude Code 和 Codex 都装了、又没写 `-Backend`，默认用 Claude Code。
+
+**2. Windows 上先设置一次 Codex 的沙箱。** 在终端里运行一次 `codex`，照提示设置好。没设置的话回答会一直出不来，`server.log` 里会写原因。
+
+**3. 在 Codex 里一句话打开。** 安装时已经把它登记成 Codex 的 skill（`~/.agents/skills/vibe-learning`）。新开一个 Codex 对话，这样说：
+
+```
+$vibe-learning 讲讲这篇论文 D:\papers\attention.pdf
+$vibe-learning 讲讲这个文件夹里的代码 D:\code\my-project
+用 vibe-learning 讲讲傅里叶变换
+```
+
+Codex 会运行一条 `node ... serve.mjs --ask ...` 命令：开好服务、建一个学习项目、在浏览器里打开学习页，页面自己开始回答。这条命令要在沙箱外运行，Codex 会先问你，同意就行。也可以不经过 Codex，直接双击「Vibe Learning」快捷方式在首页提问。
+
+**4. 快 / 深入。** 学习页提问框旁边有个开关（只在用 Codex 时出现）：
+
+| | 思考力度 | 联网搜索 | 适合 |
+| --- | --- | --- | --- |
+| 快 | medium | 搜存好的网页（cached），更快 | 追问、换个说法 |
+| 深入 | high | 现场抓网页（live），或照你 `config.toml` 里的设置 | 难的推导、要最新资料 |
+
+**5. 联网搜索。** 默认开着。深入档跟你平时用 Codex 一样：`~/.codex/config.toml` 里 `web_search` 写了 cached / indexed / live 就照它，写了 disabled 就不搜。你的接口不支持某种搜索、一开口就报错时，会自动换另一种再试，都不行就不搜接着答，并记进 `server.log`。
+
+**6. 想细调，改数据目录里的 `settings.json`**（没有就新建一个），改完不用重启：
+
+```json
+{
+  "backend": "codex",
+  "fastEffort": "low",
+  "deepEffort": "xhigh",
+  "webSearch": true,
+  "fastTier": false
+}
+```
+
+- `backend`：用哪个 AI，`"codex"` 或 `"claude"`。
+- `model`：Codex 用哪个模型（写你的 Codex 能用的模型名），不写就用你 Codex 的默认模型。
+- `fastEffort` / `deepEffort`：快、深入两档的思考力度；写 `effort` 就两档都用它。
+- `webSearch`：写 `false` 关掉联网搜索。
+- `fastTier`：写 `true` 请求 OpenAI 的加急档（更快、更贵）；接口不支持会自动关掉。
+
+想知道一个回答的时间花在哪：`server.log` 里每个回答记一行「回答用时」；`node bench.mjs` 用你自己的接口把快、深入各问一遍，列成表（会花额度）。
+
+**常见问题**
+
+- **回答一直出不来**：多半是 Codex 沙箱没设置，照第 2 步做一次。再看数据目录里的 `server.log`。
+- **`codex login status` 说没登录**：你用的是自己配的接口（`config.toml` 里的 `model_provider`）时会这样，不影响使用。
+- **说找不到 codex**：重新运行一次 `install.ps1 -Backend codex -Codex <codex.exe 的完整路径>`。
+- **更新后 Codex 里还是旧的说法**：新开一个 Codex 对话，它才会读到新版的 skill。
+- **和 Claude Code 的差别**：Codex 读文件靠运行只读命令，它的沙箱不限制读哪里，「只读项目文件夹」靠提示词要求；写文件只能写项目的 `files/`。详见 [FORK.md](FORK.md)「Codex 和 Claude Code 的权限差别」。
+
 ## 能做什么
 
 - **每个回答一张 AI 自己画的图**。图上写真名字（术语），每个跟一句大白话。讲的是有先后的事，图会一页一页翻：每页出一个变化，讲它的那句话就画在旁边，像老师在白板上边讲边画。图很长时，「下一步」贴在窗口底边，键盘左右方向键也能翻。
@@ -45,7 +106,7 @@
 需要：
 
 - Node.js 18 或以上。
-- Claude Code（`claude auth login` 登录过）或 Codex（桌面应用、命令行都行，平时能正常回答就行）。两个都装了默认用 Claude Code，想换见 [FORK.md](FORK.md)「用哪个 AI」。
+- Claude Code（`claude auth login` 登录过）或 Codex（桌面应用、命令行都行，平时能正常回答就行）。用 Codex 的，安装命令加 `-Backend codex`，详见上面「用 Codex」。
 - 不需要 WSL，也不需要管理员权限。
 
 步骤：
@@ -88,7 +149,7 @@ curl -fsSL https://raw.githubusercontent.com/WangZH18/vibe-learning-research/mai
 ## 怎么用
 
 - **打开**：双击「Vibe Learning」快捷方式（Mac 上是「应用程序」或桌面上的图标）。服务在后台运行，浏览器打开首页 `http://127.0.0.1:4178/`。
-- **在 Codex、Claude Code 里一句话打开**：安装时会把它登记成 skill。新开一个对话，说「用 vibe-learning 讲讲这篇论文」「用 vibe-learning 讲讲这个文件夹」，或者打 `$vibe-learning`（Claude Code 里是 `/vibe-learning`），它会开好服务、建项目、在浏览器里打开学习页。Codex 要在沙箱外运行这条命令，会先问你，同意就行。
+- **在 Codex、Claude Code 里一句话打开**：安装时会把它登记成 skill。新开一个对话，说「用 vibe-learning 讲讲这篇论文」「用 vibe-learning 讲讲这个文件夹」，或者打 `$vibe-learning`（Claude Code 里是 `/vibe-learning`），它会开好服务、建项目、在浏览器里打开学习页。Codex 要在沙箱外运行这条命令，会先问你，同意就行（详见上面「用 Codex」）。
 - **学**：在首页写一句想学的东西，按回车。有先后的事，图会分几页，点「下一步」或按方向键往下翻。
 - **讲你自己的项目、论文**：首页输入框里点「文件夹」选项目所在的文件夹，或点「文件」、直接把论文 PDF、笔记拖进来，再写想先弄懂什么（不写就从全貌讲起）。
 - **追问**：哪一段没看懂，用鼠标选中它，点「问 AI」。
