@@ -31,7 +31,7 @@
 ## 安装位置、更新、在 Codex 里打开
 
 - **程序放哪都行**：`install.ps1` 认它自己所在的文件夹，文件夹叫什么都可以。
-- **更新不用删、不用改名**：`update.mjs` 把新版直接写进现在的程序文件夹。新版从哪来：git 克隆的就 `git pull`；命令里给了 ZIP 或文件夹就用它；GitHub 上能直接下载（仓库公开时）就下载；都不行就用浏览器打开 `https://github.com/WangZH18/vibe-learning/archive/refs/heads/main.zip`（私有仓库，浏览器里登录着 GitHub 才下得了），等新的 ZIP 出现在「下载」文件夹里，读完删掉（以前下好的不用，可能是旧版）。先跟现在的文件比，一个都没变就说已是最新版，不关服务、不重做入口。GitHub 的 ZIP 注释里是提交号，记进 `.vl-version`。窗口里只显示几行 ✓，子进程的输出出错时才显示。装了哪些文件记在 `.vl-files`，下次只删这里面、新版又没有的；`data-home.txt`、`data/`、`local/`、`work/`、启动入口不碰。装完用新版的 `setup.mjs` 重做入口、重新登记 skill（上次入口里写的 `$env:...` 设置照用），服务原来开着就重启。
+- **更新不用删、不用改名**：`update.mjs` 把新版直接写进现在的程序文件夹。新版从哪来：git 克隆的就 `git pull`；命令里给了 ZIP 或文件夹就用它；GitHub 上能直接下载（仓库公开时）就下载；都不行就用浏览器打开 `https://github.com/WangZH18/vibe-learning-research/archive/refs/heads/main.zip`，等新的 ZIP 出现在「下载」文件夹里，读完删掉（以前下好的不用，可能是旧版）。先跟现在的文件比，一个都没变就说已是最新版，不关服务、不重做入口。GitHub 的 ZIP 注释里是提交号，记进 `.vl-version`。窗口里只显示几行 ✓，子进程的输出出错时才显示。装了哪些文件记在 `.vl-files`，下次只删这里面、新版又没有的；`data-home.txt`、`data/`、`local/`、`work/`、启动入口不碰。装完用新版的 `setup.mjs` 重做入口、重新登记 skill（上次入口里写的 `$env:...` 设置照用），服务原来开着就重启。
 - **skill**：程序可以在 `D:\`，skill 目录只放 SKILL.md 的副本（开头一行写明程序文件夹）和 `app-dir.txt`。Codex 读 `~/.agents/skills/`，Claude Code 读 `~/.claude/skills/`。research-lockstep 的 `vl.mjs` 也从 `app-dir.txt` 找程序、从程序的 `data-home.txt` 找数据目录。
 - **`node serve.mjs --ask [问题] [--with <路径>]…`**：skill 用的那条命令。开服务、`POST /api/new`（`folders` 就是 `--with` 给的路径）、打开 `/<项目>/?ask=<第一句话>`。Windows 上问题放在参数里，不走标准输入（Windows PowerShell 5.1 往程序的标准输入送中文会变成问号）。
 - **Codex 的沙箱**：Codex 在沙箱里跑命令时，开起来的服务也在沙箱里，连不上 AI、写不了学习记录，所以 SKILL.md 让它为这一条命令申请在沙箱外运行（会问用户）。
