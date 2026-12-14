@@ -3,16 +3,17 @@
 <title>Vibe Learning</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try { const t = localStorage.getItem('vl:theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch { /* 没有本地存储就跟着系统 */ }</script>
 <style>
 /* 首页：开新项目的输入框，下面是学过的项目。颜色、字体和学习页一样 */
 :root {
   color-scheme: light dark;
-  --paper: #F2F4F7;
+  --paper: #F4F5F8;
   --sheet: #FFFFFF;
   --ink: #16202B;
   --ink-2: #465363;
   --ink-3: #7A8491;
-  --rule: #DCE1E7;
+  --rule: #E1E5EB;
   --accent: #2E44C6;
   --accent-ink: #FFFFFF;
   --accent-soft: #E8EBFB;
@@ -29,119 +30,173 @@
   --r-contrast: #B3261E;
   --r-extends: #1C7A51;
   --r-example: #7A8491;
-  --shadow: 0 1px 2px rgba(22, 32, 43, .05), 0 8px 28px rgba(22, 32, 43, .07);
-  --f-display: "Noto Serif SC", "Songti SC", "STSong", serif;
-  --f-body: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --shadow: 0 1px 2px rgba(22, 32, 43, .04), 0 6px 24px rgba(22, 32, 43, .06);
+  --shadow-up: 0 2px 4px rgba(22, 32, 43, .05), 0 14px 36px rgba(22, 32, 43, .10);
+  /* 标题用宋体（Mac 上有）；Windows 没有宋体时用微软雅黑，不掉到点阵味的 SimSun */
+  --f-display: "Noto Serif SC", "Songti SC", "STSong", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --f-body: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --r: 10px;
+  --r: 12px;
 }
+/* 深色：跟着系统；首页右上角也能固定成浅色或深色（记在浏览器里，所有页面一起变） */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0F141A; --sheet: #161C24; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #27303B;
-    --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #222A4D;
+  :root:not([data-theme="light"]) {
+    --paper: #0E1217; --sheet: #161B22; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #262E38;
+    --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #212844;
     --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
     --ok: #5BC693; --ok-soft: #163126;
     --code-bg: #1C242E;
     --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .35);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .3);
+    --shadow-up: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 36px rgba(0, 0, 0, .45);
   }
 }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0E1217; --sheet: #161B22; --ink: #E3E8EE; --ink-2: #A8B2BE; --ink-3: #737E8A; --rule: #262E38;
+  --accent: #8D9CFF; --accent-ink: #0F141A; --accent-soft: #212844;
+  --marker: #D8B43F; --marker-ink: #171200; --sel: rgba(141, 156, 255, .32);
+  --ok: #5BC693; --ok-soft: #163126;
+  --code-bg: #1C242E;
+  --r-contains: #8D9CFF; --r-isa: #B9A4F5; --r-needs: #5CC3D1; --r-causes: #F0A35E; --r-contrast: #F2867C; --r-extends: #5BC693; --r-example: #9AA4B0;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 28px rgba(0, 0, 0, .3);
+  --shadow-up: 0 2px 4px rgba(0, 0, 0, .35), 0 14px 36px rgba(0, 0, 0, .45);
+}
+:root[data-theme="light"] { color-scheme: light; }
 html, body { margin: 0; min-height: 100%; }
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { background: var(--paper); color: var(--ink); font: 15px/1.6 var(--f-body); -webkit-font-smoothing: antialiased; }
-button, textarea { font: inherit; color: inherit; }
+button, textarea, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* 窗口比 1440 宽时整页等比放大，最多 1.3 倍，和学习页一样。放大的区域里 vh 也会放大，除回去 */
-.home { --z: clamp(1, 100vw / 1440px, 1.3); zoom: var(--z); max-width: 820px; margin: 0 auto; padding: calc(14vh / var(--z)) 24px 80px; }
-.home.has-list { padding-top: calc(9vh / var(--z)); }
-h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); letter-spacing: .02em; }
-/* 输入框：和学习页底下的一样，一个圆角的整体，右下角一个圆按钮 */
-.ask-row { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--rule); border-radius: 18px; background: var(--sheet); padding: 8px 8px 8px 18px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
-.ask-row:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--rule)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent), var(--shadow); }
-#q { flex: 1; min-width: 0; resize: none; border: 0; background: none; padding: 8px 0; line-height: 1.55; font-size: 17px; max-height: 200px; }
+.home { --z: clamp(1, 100vw / 1440px, 1.3); zoom: var(--z); max-width: 880px; margin: 0 auto; padding: 22px 24px 80px; }
+/* 顶上一行：图标和名字，右边是浅色 / 深色 */
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: .01em; color: var(--ink); }
+.brand svg { display: block; }
+.brand .grow { flex: 1; }
+.theme { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: none; color: var(--ink-3); cursor: pointer; transition: background .15s, color .15s; }
+.theme:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.hero { margin: calc(11vh / var(--z)) 0 22px; text-align: center; font: 600 32px/1.3 var(--f-display); letter-spacing: .02em; }
+.home.has-list .hero { margin-top: calc(7vh / var(--z)); }
+/* 输入框：一张圆角的卡片。上面写字，下面一排：带资料、快 / 深入、圆按钮 */
+.ask { border: 1px solid var(--rule); border-radius: 20px; background: var(--sheet); padding: 14px 12px 10px 20px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+.ask:focus-within { border-color: color-mix(in srgb, var(--accent) 50%, var(--rule)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 10%, transparent), var(--shadow); }
+#q { display: block; width: 100%; resize: none; border: 0; background: none; padding: 4px 8px 4px 0; line-height: 1.6; font-size: 17px; min-height: 58px; max-height: 220px; }
 #q:focus { outline: none; }
+#q::placeholder { color: var(--ink-3); }
+.bar { display: flex; align-items: center; gap: 4px; margin: 8px 0 0 -10px; }
+.bar .grow { flex: 1; }
+.tool { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 11px; border: 0; border-radius: 10px; background: none; color: var(--ink-2); font-size: 13.5px; cursor: pointer; transition: background .15s, color .15s; }
+.tool:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.tool:disabled { opacity: .5; cursor: default; }
+.tool svg { flex: none; color: var(--ink-3); }
+/* 快 / 深入：两个都看得见，现在用的那个是实心的。只在用 Codex 时出现 */
+.seg { display: inline-flex; padding: 3px; margin-right: 6px; border-radius: 11px; background: var(--code-bg); }
+.seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); font-size: 13px; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-checked="true"] { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(22, 32, 43, .12); }
+.seg button[data-speed="deep"][aria-checked="true"] { color: var(--accent); }
 .send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 50%; padding: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: background .15s, transform .1s; }
 .send:hover { background: color-mix(in srgb, var(--accent) 85%, var(--ink)); }
 .send:active { transform: scale(.94); }
-#q:placeholder-shown ~ .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
-.status { margin: 10px 4px 0; color: var(--ink-3); font-size: 13px; }
-/* 带上自己的资料：文件夹（只记路径）、文件（传上来）。拖进页面也行 */
-#new.has-att #q ~ .send:not(:disabled) { background: var(--accent); color: var(--accent-ink); cursor: pointer; }
-.ask-row.drop { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow); }
-.attach { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 4px 0; font-size: 13.5px; }
-.attach > button { padding: 4px 10px; border: 1px dashed var(--rule); border-radius: 999px; background: none; color: var(--ink-3); cursor: pointer; transition: border-color .15s, color .15s; }
-.attach > button:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--rule)); color: var(--ink); }
-.chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 3px 4px 3px 10px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); color: var(--ink-2); }
+.ask:not(.has-att):has(#q:placeholder-shown) .send, .send:disabled { background: color-mix(in srgb, var(--ink-3) 28%, var(--paper)); color: var(--sheet); cursor: default; transform: none; }
+.status { margin: 12px 6px 0; color: var(--ink-3); font-size: 13px; }
+/* 带上的资料：一个一个小标签，在输入框里、按钮那排上面 */
+.ask.drop { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; font-size: 13px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 4px 4px 9px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink-2); }
+.chip svg { flex: none; color: var(--ink-3); }
 .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
 .chip button { border: 0; background: none; color: var(--ink-3); cursor: pointer; padding: 0 6px; font-size: 15px; line-height: 1; }
 .chip button:hover { color: var(--ink); }
-.pathin { display: flex; gap: 6px; flex: 1 1 100%; }
-.pathin input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: var(--ink); font: inherit; }
-.pathin button { padding: 6px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: var(--ink-2); cursor: pointer; font: inherit; }
+.pathin { display: flex; gap: 6px; margin: 8px 0 0; }
+.pathin input { flex: 1; min-width: 0; padding: 7px 11px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); }
+.pathin button { padding: 7px 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: var(--ink-2); cursor: pointer; }
+/* 拖文件进页面：整页罩一层，松手就带上 */
+.dropzone { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 28px; background: color-mix(in srgb, var(--paper) 82%, transparent); backdrop-filter: blur(3px); pointer-events: none; }
+.dropzone div { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; height: 100%; justify-content: center; border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 24px; color: var(--accent); font-size: 17px; font-weight: 600; }
 /* 学过的项目：一张一张的卡片，最近问过的在前 */
-.list-h { margin: 52px 4px 12px; color: var(--ink-3); font-size: 13px; font-weight: 500; }
-.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 22px 12px; }
-.proj { display: flex; flex-direction: column; gap: 6px; min-height: 118px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.proj:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); box-shadow: var(--shadow); transform: translateY(-1px); }
+.list-h { display: flex; align-items: baseline; gap: 8px; margin: 56px 4px 14px; color: var(--ink-2); font-size: 14px; font-weight: 600; }
+.list-h small { color: var(--ink-3); font-weight: 400; font-size: 13px; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.proj { --k: var(--accent); display: flex; flex-direction: column; gap: 6px; min-height: 152px; padding: 14px 16px 13px; border: 1px solid var(--rule); border-radius: 16px; background: var(--sheet); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.proj:hover { border-color: color-mix(in srgb, var(--k) 35%, var(--rule)); box-shadow: var(--shadow-up); transform: translateY(-2px); }
+.proj.k-paper { --k: var(--r-causes); }
+.proj.k-code { --k: var(--r-needs); }
+.proj.k-course { --k: var(--r-isa); }
+.proj-h { display: flex; align-items: center; gap: 8px; min-width: 0; margin-bottom: 4px; color: var(--ink-3); font-size: 12.5px; }
+.kind { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: color-mix(in srgb, var(--k) 13%, var(--sheet)); color: var(--k); }
+.proj-h span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .proj b { font-size: 15.5px; font-weight: 600; line-height: 1.4; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .proj p { margin: 0; flex: 1; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.proj span { color: var(--ink-3); font-size: 12.5px; }
+.proj-f { display: flex; align-items: center; gap: 12px; margin-top: 4px; color: var(--ink-3); font-size: 12.5px; }
+.proj-f .st { display: inline-flex; align-items: center; gap: 4px; }
+.proj-f .st.ok { color: var(--ok); }
+.proj-f .when { margin-left: auto; }
+.preparing .kind { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .45; } }
 /* 一门课：几集收成一张卡片，底下露出后面一张卡片的边，像一叠。
    后面那张比前面窄过圆角（左右各缩 14px），前面的圆角处不会露出它的角；只放一张，两张会在角上出「耳朵」，显得乱（2026-11-08）。
    它放在卡片底下（z-index -1），所以悬停时卡片不位移（位移会把它罩进卡片里） */
 .proj.stack { position: relative; }
 .proj.stack:hover { transform: none; }
-.proj.stack::before { content: ''; position: absolute; z-index: -1; left: 14px; right: 14px; top: 12px; bottom: -9px; border: 1px solid var(--rule); border-radius: 12px; background: color-mix(in srgb, var(--sheet) 45%, var(--paper)); }
+.proj.stack::before { content: ''; position: absolute; z-index: -1; left: 14px; right: 14px; top: 12px; bottom: -9px; border: 1px solid var(--rule); border-radius: 14px; background: color-mix(in srgb, var(--sheet) 45%, var(--paper)); }
 .proj small { color: var(--ink-3); font-size: 12.5px; font-weight: 500; }
 /* 删除：平时不露，鼠标移到卡片上才出来，在卡片右下角；点一下变成红字「确定删除」，再点才删（2026-11-18） */
 .pw { position: relative; display: grid; }
-.pdel { position: absolute; right: 12px; bottom: 13px; border: 0; background: var(--sheet); padding: 2px 4px; cursor: pointer; color: var(--ink-3); font: inherit; font-size: 12.5px; visibility: hidden; }
+.pdel { position: absolute; right: 12px; bottom: 11px; border: 0; background: var(--sheet); padding: 2px 4px; cursor: pointer; color: var(--ink-3); font: inherit; font-size: 12.5px; visibility: hidden; }
 .pdel:hover, .pdel.arm { color: var(--r-contrast); }
 .pdel.arm { font-weight: 600; }
 .pw:hover .pdel, .pdel.arm, .pdel:focus-visible { visibility: visible; }
-.pw:hover .pdel { transform: translateY(-1px); }
+.pw:hover .pdel { transform: translateY(-2px); }
 .pdel:disabled { cursor: default; color: var(--ink-3); }
 /* 一门课的页：返回首页、课名，下面按顺序一集一张卡片 */
-.home.course-view { padding-top: calc(7vh / var(--z)); }
+.home.course-view .brand { margin-bottom: calc(5vh / var(--z)); }
 .back { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 14px; text-decoration: none; padding: 4px 8px; margin-left: -8px; border-radius: 8px; }
 .back:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
 .course-head { margin: 0 0 26px; }
-.course-head h1 { text-align: left; margin: 14px 0 6px; }
+.course-head h1 { margin: 14px 0 6px; font: 600 30px/1.3 var(--f-display); }
 .course-head p { margin: 0; color: var(--ink-2); font-size: 14.5px; }
 /* 思维模型：在复述页里收进来的图，所有项目的，最近收的在前。点一张回到它在复述页里的那个回答 */
-.mlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
-.model { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
-.model:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); box-shadow: var(--shadow); transform: translateY(-1px); }
+.mlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.model { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 16px; background: var(--sheet); color: inherit; text-decoration: none; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.model:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--rule)); box-shadow: var(--shadow-up); transform: translateY(-2px); }
 .model b { font-size: 15px; font-weight: 600; line-height: 1.4; }
 .model span { color: var(--ink-3); font-size: 12.5px; }
-.dw { min-height: 0; }
+.dw { min-height: 0; padding: 6px 0; border-radius: 10px; background: color-mix(in srgb, var(--paper) 55%, var(--sheet)); }
 /* 一个项目都还没有时，输入框下面三个能点的问题（新用户不知道从哪问起）；开过一个项目就不出现 */
-.starters { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 2px 0; }
-.starters button { padding: 7px 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--sheet); color: var(--ink-2); font: inherit; font-size: 14px; cursor: pointer; transition: border-color .15s, color .15s; }
-.starters button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); color: var(--ink); }
+.starters { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 18px 0 0; }
+.starters button { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 14px; background: var(--sheet); color: var(--ink-2); font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; transition: border-color .15s, color .15s, box-shadow .15s; }
+.starters button:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--rule)); color: var(--ink); box-shadow: var(--shadow); }
+.starters svg { flex: none; color: var(--accent); }
 .dw svg { display: block; width: 100%; height: auto; max-height: 300px; overflow: visible; fill: var(--ink); font-family: var(--f-body); font-size: 14px; }
 </style>
 
 <main class="home" id="home">
+  <div class="brand"><svg viewBox="100 100 824 824" width="26" height="26" aria-hidden="true"><rect x="100" y="100" width="824" height="824" rx="185" fill="#2E44C6"/><path d="M300 268h424a76 76 0 0 1 76 76v262a76 76 0 0 1-76 76H452l-118 92 16-92h-50a76 76 0 0 1-76-76V344a76 76 0 0 1 76-76z" fill="#fff"/><g stroke="#2E44C6" stroke-width="22" stroke-linecap="round"><line x1="380" y1="410" x2="640" y2="392"/><line x1="380" y1="410" x2="512" y2="560"/><line x1="640" y1="392" x2="512" y2="560"/></g><circle cx="380" cy="410" r="50" fill="#2E44C6"/><circle cx="640" cy="392" r="50" fill="#2E44C6"/><circle cx="512" cy="560" r="54" fill="#FFE07A" stroke="#2E44C6" stroke-width="18"/></svg><span id="home-title">Vibe Learning</span><span class="grow"></span><button type="button" class="theme" id="theme"></button></div>
   <header class="course-head" id="course-head" hidden></header>
-  <h1 id="home-title">Vibe Learning</h1>
-  <form class="ask-row" id="new">
+  <h1 class="hero" id="hero">想弄懂什么？</h1>
+  <form class="ask" id="new">
     <label for="q" hidden>想学什么</label>
-    <textarea id="q" rows="1" placeholder="想学什么？" autofocus></textarea>
-    <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-  </form>
-  <div class="attach" id="attach">
-    <button type="button" id="add-folder" title="项目、代码、论文所在的文件夹。只读，不复制">＋ 文件夹</button>
-    <button type="button" id="add-files" title="论文 PDF、笔记、代码文件，也可以直接拖进来">＋ 文件</button>
-    <input type="file" id="file-in" multiple hidden>
-    <span id="chips" style="display:contents"></span>
+    <textarea id="q" rows="2" placeholder="一个问题、一个概念，或者带上论文和代码" autofocus></textarea>
+    <div class="chips" id="chips" hidden></div>
     <div class="pathin" id="pathin" hidden><input id="path-text" placeholder="文件夹路径，比如 D:\research\my-project"><button type="button" id="path-ok">加上</button></div>
-  </div>
+    <div class="bar">
+      <button type="button" class="tool" id="add-folder" title="项目、代码、论文所在的文件夹。只读，不复制"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>文件夹</button>
+      <button type="button" class="tool" id="add-files" title="论文 PDF、笔记、代码文件，也可以直接拖进来"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="m20 11.5-7.8 7.8a4.6 4.6 0 0 1-6.5-6.5l8.3-8.3a3.1 3.1 0 0 1 4.4 4.4l-8.2 8.2a1.5 1.5 0 0 1-2.2-2.2l7.5-7.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>文件</button>
+      <input type="file" id="file-in" multiple hidden>
+      <span class="grow"></span>
+      <div class="seg" id="speed" role="radiogroup" aria-label="回答方式" hidden><button type="button" role="radio" data-speed="fast" title="快：少想一会儿，搜存好的网页">快</button><button type="button" role="radio" data-speed="deep" title="深入：想得更久，现上网查">深入</button></div>
+      <button type="submit" class="send" id="go" title="开始（Enter）" aria-label="开始"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </form>
   <div class="starters" id="starters" hidden></div>
   <p class="status" id="status" hidden></p>
-  <div id="projects" hidden><p class="list-h">我的学习</p><div class="list" id="list"></div></div>
-  <div id="models" hidden><p class="list-h">思维模型</p><div class="mlist" id="mlist"></div></div>
+  <section id="projects" hidden><h2 class="list-h">我的学习<small id="pcount"></small></h2><div class="list" id="list"></div></section>
+  <section id="models" hidden><h2 class="list-h">思维模型</h2><div class="mlist" id="mlist"></div></section>
 </main>
+<div class="dropzone" id="dropzone" hidden><div><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 14v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>松开，带上这些文件</div></div>
 <script src="/_vendor/purify.min.js"></script>
 <script type="application/json" id="home-data">__HOME_JSON__</script>
 <script>
@@ -164,10 +219,26 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     const d = new Date(t);
     return (d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + ' 年 ') + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日';
   }
-  // 一个项目一张卡片，右下角能删（课程那张叠起来的卡片不能删）
-  const card = (t) => '<div class="pw"><a class="proj" href="/' + encodeURIComponent(t.slug) + '/"><b>' + esc(t.title) + '</b><p>' + esc(t.last || t.scope) + '</p><span>' +
-    [t.count ? t.count + ' 个问题' : '', t.preparing ? '正在准备' : '', ago(t.at)].filter(Boolean).join(' · ') + '</span></a>' +
-    '<button type="button" class="pdel' + (delArm === t.slug ? ' arm' : '') + '" data-del="' + esc(t.slug) + '"' + (deleting.has(t.slug) ? ' disabled' : '') + '>' + delLabel(t.slug) + '</button></div>';
+  // 一个项目一张卡片：左上角是它讲什么（论文、代码和资料、话题）和资料的名字，底下是问了几个、复述过几次、多久以前。右下角能删（课程那张叠起来的卡片不能删）
+  const svg = (d, w = 16) => '<svg viewBox="0 0 24 24" width="' + w + '" height="' + w + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const ICON = {
+    paper: 'M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8zM14 3.5V8h4.5M9 12.5h6M9 16h6',
+    code: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM10 11.5 8 13.5l2 2M14 11.5l2 2-2 2',
+    topic: 'M9.5 17.5h5M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3.5z',
+    course: 'M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM10 9v6l5-3z',
+    q: 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5h-7l-4 3v-3H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z',
+    retell: 'M5 12.5l4.5 4.5L19 7.5',
+  };
+  const KIND = { paper: '论文', code: '代码和资料', topic: '话题' };
+  const foot = (t) => '<div class="proj-f">' + (t.count ? '<span class="st" title="问了 ' + t.count + ' 个问题">' + svg(ICON.q, 14) + t.count + '</span>' : '') +
+    (t.retells ? '<span class="st ok" title="复述过 ' + t.retells + ' 次">' + svg(ICON.retell, 14) + '复述 ' + t.retells + '</span>' : '') + '<span class="when">' + esc(ago(t.at)) + '</span></div>';
+  const card = (t) => {
+    const k = KIND[t.kind] ? t.kind : 'topic';
+    return '<div class="pw"><a class="proj k-' + k + (t.preparing ? ' preparing' : '') + '" href="/' + encodeURIComponent(t.slug) + '/">' +
+      '<div class="proj-h"><span class="kind">' + svg(ICON[k]) + '</span><span>' + esc(t.preparing ? '正在准备…' : t.src || KIND[k]) + '</span></div>' +
+      '<b>' + esc(t.title) + '</b><p>' + esc(t.last || t.scope) + '</p>' + foot(t) + '</a>' +
+      '<button type="button" class="pdel' + (delArm === t.slug ? ' arm' : '') + '" data-del="' + esc(t.slug) + '"' + (deleting.has(t.slug) ? ' disabled' : '') + '>' + delLabel(t.slug) + '</button></div>';
+  };
   // 删除要点两下：第一下变成「确定删除」，再点才删；点到别处、过 5 秒就恢复。按项目记着，每隔几秒重画列表也还在
   let delArm = null;
   let delTimer = 0;
@@ -223,14 +294,15 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       groups[k].lessons.push(t);
     }
     $('projects').hidden = !ts.length;
+    $('pcount').textContent = ts.length > 3 ? ts.length + ' 个' : '';
     $('home').classList.toggle('has-list', ts.length > 0);
     $('starters').hidden = ts.length > 0;
     $('list').innerHTML = items.map((it) => {
       if (!it.group) return card(it);
       const ls = it.lessons;
       const n = asked(ls);
-      return '<a class="proj stack" href="' + courseUrl(it.group) + '"><b>' + esc(it.group.name) + '</b><p>' + esc(it.group.teacher) + '</p><span>' +
-        [ls.length + ' 集', n ? n + ' 个问题' : '', ago(ls[0].at)].filter(Boolean).join(' · ') + '</span></a>';
+      return '<a class="proj stack k-course" href="' + courseUrl(it.group) + '"><div class="proj-h"><span class="kind">' + svg(ICON.course) + '</span><span>' + esc(ls.length + ' 集' + (it.group.teacher ? ' · ' + it.group.teacher : '')) + '</span></div><b>' + esc(it.group.name) + '</b><p></p>' +
+        foot({ count: n, at: ls[0].at }) + '</a>';
     }).join('');
   }
   // 一门课的页：按第几集排，一集一张卡片
@@ -239,7 +311,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     const c = ls[0] ? ls[0].course : { name: data.course, teacher: '' };
     document.title = c.name + ' · Vibe Learning';
     $('home').classList.add('course-view');
-    $('home-title').hidden = true;
+    $('hero').hidden = true;
     $('new').hidden = true;
     $('models').hidden = true;
     $('course-head').hidden = false;
@@ -296,12 +368,12 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   $('new').addEventListener('submit', (e) => { e.preventDefault(); start(); });
   // 起步的问题：点一个，填进输入框，直接开始
-  const STARTERS = ['飞机为什么能飞起来？', '大模型是怎么一个字一个字写出回答的？', '复利是怎么让钱越滚越多的？'];
-  $('starters').innerHTML = STARTERS.map((t) => '<button type="button">' + esc(t) + '</button>').join('');
+  const STARTERS = [['飞机为什么能飞起来？', 'M3.5 13.5 21 6l-5.5 13.5-3.5-5-5-1zM12 14.5 21 6'], ['大模型是怎么一个字一个字写出回答的？', 'M4 6.5h16M4 11.5h16M4 16.5h9'], ['复利是怎么让钱越滚越多的？', 'M4 19.5h16M6.5 16V13M11 16V10M15.5 16V7M20 16V4']];
+  $('starters').innerHTML = STARTERS.map(([t, d]) => '<button type="button">' + svg(d, 18) + '<span>' + esc(t) + '</span></button>').join('');
   $('starters').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b || busy) return;
-    q.value = b.textContent;
+    q.value = b.textContent.trim();
     fit();
     start();
   });
@@ -321,8 +393,11 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     // 拖进来的一整个文件夹收成一个标签
     const groups = new Map();
     for (const f of att.files) { const top = f.rel.includes('/') ? f.rel.split('/')[0] : ''; const k = top || f.rel; const g = groups.get(k) || { dir: !!top, n: 0, bytes: 0 }; g.n++; g.bytes += f.file.size; groups.set(k, g); }
-    $('chips').innerHTML = att.folders.map((p, i) => '<span class="chip" title="' + esc(p) + '"><span>📁 ' + esc(p) + '</span><button type="button" data-rm-folder="' + i + '" aria-label="去掉">×</button></span>').join('') +
-      [...groups].map(([k, g]) => '<span class="chip"><span>' + (g.dir ? '📁 ' + esc(k) + '（' + g.n + ' 个文件，' + size(g.bytes) + '）' : '📄 ' + esc(k) + '（' + size(g.bytes) + '）') + '</span><button type="button" data-rm-file="' + esc(k) + '" aria-label="去掉">×</button></span>').join('');
+    const FOLDER = svg('M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z', 15);
+    const FILE = svg('M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8zM14 3.5V8h4.5', 15);
+    $('chips').hidden = !has;
+    $('chips').innerHTML = att.folders.map((p, i) => '<span class="chip" title="' + esc(p) + '">' + FOLDER + '<span>' + esc(p) + '</span><button type="button" data-rm-folder="' + i + '" aria-label="去掉">×</button></span>').join('') +
+      [...groups].map(([k, g]) => '<span class="chip">' + (g.dir ? FOLDER : FILE) + '<span>' + (g.dir ? esc(k) + '（' + g.n + ' 个文件，' + size(g.bytes) + '）' : esc(k) + '（' + size(g.bytes) + '）') + '</span><button type="button" data-rm-file="' + esc(k) + '" aria-label="去掉">×</button></span>').join('');
   }
   function addFiles(list) {
     let skipped = 0;
@@ -390,14 +465,15 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
   });
   let dragDepth = 0;
   const isFileDrag = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-  document.addEventListener('dragenter', (e) => { if (!isFileDrag(e) || data.course) return; dragDepth++; $('new').classList.add('drop'); });
-  document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('new').classList.remove('drop'); } });
+  document.addEventListener('dragenter', (e) => { if (!isFileDrag(e) || data.course) return; dragDepth++; $('new').classList.add('drop'); $('dropzone').hidden = false; });
+  document.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('new').classList.remove('drop'); $('dropzone').hidden = true; } });
   document.addEventListener('dragover', (e) => { if (isFileDrag(e)) e.preventDefault(); });
   document.addEventListener('drop', async (e) => {
     if (!isFileDrag(e)) return;
     e.preventDefault();
     dragDepth = 0;
     $('new').classList.remove('drop');
+    $('dropzone').hidden = true;
     if (data.course || busy) return;
     const items = [...(e.dataTransfer.items || [])].map((it) => it.webkitGetAsEntry && it.webkitGetAsEntry()).filter(Boolean);
     const out = [];
@@ -405,7 +481,39 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
     else for (const file of e.dataTransfer.files) out.push({ file, rel: file.name });
     addFiles(out);
   });
-  if (data.course) $('attach').hidden = true;
+
+  // 快 / 深入：和学习页共用一个选择（记在浏览器里）。只在用 Codex 时出现
+  let speed = (() => { try { return localStorage.getItem('vl:speed') === 'deep' ? 'deep' : 'fast'; } catch { return 'fast'; } })();
+  function renderSpeed() {
+    $('speed').hidden = data.backend !== 'codex';
+    $('speed').querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.speed === speed)));
+  }
+  $('speed').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-speed]');
+    if (!b) return;
+    speed = b.dataset.speed;
+    try { localStorage.setItem('vl:speed', speed); } catch { /* 没有本地存储也能用 */ }
+    renderSpeed();
+  });
+  renderSpeed();
+  window.addEventListener('storage', (e) => { if (e.key === 'vl:speed') { speed = e.newValue === 'deep' ? 'deep' : 'fast'; renderSpeed(); } });
+
+  // 浅色 / 深色：跟着系统 → 浅色 → 深色，点一下换一个。记在浏览器里，学习页也跟着变
+  const THEMES = [['', '外观：跟着系统', 'M12 3.5a8.5 8.5 0 1 0 0 17zM12 3.5a8.5 8.5 0 0 1 0 17'], ['light', '外观：浅色', 'M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4'], ['dark', '外观：深色', 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z']];
+  let theme = document.documentElement.dataset.theme || '';
+  function renderTheme() {
+    const [, label, d] = THEMES.find((x) => x[0] === theme);
+    $('theme').innerHTML = svg(d, 18);
+    $('theme').title = label + '（点一下换）';
+    $('theme').setAttribute('aria-label', label);
+    if (theme) document.documentElement.dataset.theme = theme; else delete document.documentElement.dataset.theme;
+  }
+  $('theme').addEventListener('click', () => {
+    theme = THEMES[(THEMES.findIndex((x) => x[0] === theme) + 1) % THEMES.length][0];
+    try { if (theme) localStorage.setItem('vl:theme', theme); else localStorage.removeItem('vl:theme'); } catch { /* 没有本地存储就只管这一次 */ }
+    renderTheme();
+  });
+  renderTheme();
 
   // 写了一句话（或者带了资料）：开一个新项目；有文件就先传上去，再跳进去，让它回答这句话
   let busy = false;
@@ -457,6 +565,7 @@ h1 { margin: 0 0 22px; text-align: center; font: 600 30px/1.3 var(--f-display); 
       if (j.page !== data.page && !q.value.trim() && !busy) { location.reload(); return; }
       data = Object.assign(j, data.course ? { course: data.course } : {});
       render();
+      renderSpeed();
       if (!data.course) renderModels();
     } catch { /* 服务暂时连不上，下一轮再试 */ }
   }
