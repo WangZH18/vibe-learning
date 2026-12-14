@@ -227,6 +227,87 @@ button.trail-i:hover { color: var(--accent); }
 .seg button[aria-checked="true"] { background: var(--sheet); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(22, 32, 43, .12); }
 .seg button[data-speed="deep"][aria-checked="true"] { color: var(--accent); }
 
+/* ---------- 右边的侧栏：原文、文件、路线 ----------
+   顶栏「原文」（有 PDF）/「文件」（有导入的文件夹）/「路线」打开。打开时问答让出右边，左边的目录、备注栏收起来（窄了放不下）。
+   PDF 用浏览器自带的阅读器看（iframe），不往页面里加 PDF 库；文件树点到哪层才读哪层；关着的时候什么都不加载 */
+.app.src-on { grid-template-columns: minmax(0, 1fr) var(--srcw, 520px); }
+.app.src-on > .top { grid-column: 1 / -1; }
+.app.src-on > .view { grid-column: 1; grid-row: 2; }
+.app.src-on .grid { grid-template-columns: minmax(0, 780px) !important; justify-content: center; }
+.app.src-on .grid > .main, .app.src-on .grid > .composer-in { grid-column: 1; }
+.app.src-on .grid > .toc, .app.src-on .grid > .rail { display: none; }
+.app.src-on .main > .trail.inline { display: block; }
+.srcpane { position: relative; grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--rule); background: var(--sheet); }
+.sp-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; z-index: 2; }
+.sp-grip:hover, .sp-grip.drag { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.sp-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+.sp-tab { height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); font-size: 13.5px; cursor: pointer; }
+.sp-tab:hover { color: var(--ink); }
+.sp-tab.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sp-head .grow { flex: 1; }
+.sp-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-size: 12.5px; margin: 0 4px; }
+.sp-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--ink-3); cursor: pointer; text-decoration: none; }
+.sp-icon:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+.sp-icon.on { color: var(--accent); background: var(--accent-soft); }
+.sp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sp-tree { flex: none; max-height: 42%; overflow: auto; padding: 6px 6px 8px; border-bottom: 1px solid var(--rule); font-size: 13.5px; }
+.sp-body.tree-only .sp-tree { max-height: none; flex: 1; border-bottom: 0; }
+.sp-tree ul { list-style: none; margin: 0; padding: 0; }
+.sp-tree ul ul { padding-left: 14px; }
+.ti { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 8px; border: 0; border-radius: 6px; background: none; color: var(--ink-2); font: inherit; text-align: left; cursor: pointer; }
+.ti:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+.ti.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.ti span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ti svg { flex: none; color: var(--ink-3); }
+.ti.root { color: var(--ink); font-weight: 600; }
+.ti .more { color: var(--ink-3); font-weight: 400; }
+.sp-view { flex: 1; min-height: 0; overflow: auto; position: relative; }
+.sp-view iframe { display: block; width: 100%; height: 100%; border: 0; background: #525659; }
+.sp-view img { display: block; max-width: 100%; margin: 12px auto; }
+.sp-file { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; padding: 7px 14px; font-size: 12.5px; color: var(--ink-3); border-bottom: 1px solid var(--rule); background: var(--sheet); }
+.sp-file span:last-child { margin-left: auto; white-space: nowrap; }
+.sp-code { margin: 0; padding: 8px 0 24px; font: 12.5px/1.65 var(--f-mono); tab-size: 4; }
+.sp-code div { display: flex; padding-right: 14px; white-space: pre; }
+.sp-code i { flex: none; width: 52px; padding-right: 14px; text-align: right; color: var(--ink-3); font-style: normal; user-select: none; }
+.sp-code div.hl { background: color-mix(in srgb, var(--marker) 38%, transparent); }
+.sp-md { padding: 16px 20px 30px; }
+.sp-empty { padding: 28px 22px; color: var(--ink-3); font-size: 13.5px; }
+.sp-empty .btn { margin-top: 12px; }
+/* 路线：几步，问过的打勾，下一步高亮，点「讲这一步」就问 */
+.route { flex: 1; min-height: 0; overflow: auto; padding: 16px 16px 30px; }
+.route h4 { margin: 0 2px 2px; font-size: 15px; }
+.route .sub { margin: 0 2px 10px; color: var(--ink-3); font-size: 12.5px; }
+.rbar { height: 6px; margin: 0 2px 16px; border-radius: 3px; background: var(--code-bg); overflow: hidden; }
+.rbar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transition: width .3s; }
+.ri { display: flex; gap: 12px; padding: 11px 12px; border-radius: 12px; margin-bottom: 2px; cursor: pointer; }
+.ri:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.ri .dot { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: 1px; border-radius: 50%; border: 1.5px solid var(--rule); color: var(--ink-3); font-size: 12px; }
+.ri.done .dot { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.ri.next, .ri.next:hover { background: var(--accent-soft); }
+.ri.next .dot { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.ri > div { flex: 1; min-width: 0; }
+.ri b { display: block; font-size: 14px; font-weight: 600; }
+.ri span { display: block; margin-top: 2px; color: var(--ink-3); font-size: 12.5px; }
+.ri small { flex: none; color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.ri .btn { margin-top: 8px; }
+/* 回答里指到原文的地方：「原文 第 4 页」「train.py 第 42–49 行」，点了在侧栏打开 */
+.srcref { display: inline-flex; align-items: center; gap: 5px; margin: 0 2px; padding: 1px 8px; border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: 12.5px; line-height: 1.7; text-decoration: none; cursor: pointer; vertical-align: 1px; }
+.srcref:hover { background: color-mix(in srgb, var(--accent) 22%, var(--sheet)); }
+figure > .srcref { align-self: flex-start; margin-top: 6px; }
+/* 接着可以问：只在这一页最后一个回答下面出现 */
+.nextq { margin-top: 2px; }
+.nextq p { margin: 0 0 8px; color: var(--ink-3); font-size: 12.5px; }
+.nextq div { display: flex; flex-wrap: wrap; gap: 8px; }
+.nextq button { padding: 6px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink-2); font-size: 13.5px; line-height: 1.5; text-align: left; cursor: pointer; transition: border-color .15s, color .15s; }
+.nextq button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); color: var(--ink); }
+.nextq button:disabled { opacity: .5; cursor: default; }
+#main .qa:has(~ .qa) .nextq, .card .nextq { display: none; }
+@media (max-width: 899px) {
+  .app.src-on { grid-template-columns: minmax(0, 1fr); }
+  .srcpane { position: fixed; inset: 0; z-index: 20; grid-column: auto; grid-row: auto; border-left: 0; }
+  .sp-grip { display: none; }
+}
+
 /* ---------- 选中一段：问 Claude、标记 ---------- */
 mark.hl { background: var(--marker); color: var(--marker-ink); border-radius: 2px; cursor: pointer; }
 tspan.hl { fill: var(--r-causes); font-weight: 700; cursor: pointer; }
@@ -599,6 +680,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     <nav class="parts-nav" id="parts-nav" aria-label="这一集分几段" hidden><button type="button" data-part="pre">预习</button><button type="button" data-part="learn">学</button><button type="button" data-part="review">复习</button></nav>
     <button type="button" class="btn" id="btn-video" hidden>视频</button>
     <button type="button" class="btn" id="btn-retells" data-go="~r" hidden>复述</button>
+    <button type="button" class="btn" id="btn-src" aria-pressed="false" hidden>原文</button>
     <button type="button" class="btn" id="btn-map" title="所有页和问题画成一张地图">地图</button>
   </header>
 
@@ -619,6 +701,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     </form>
     <div class="mapview" id="mapview" hidden><div class="map-head"><b>地图</b><button type="button" class="btn sm" id="map-close">关闭</button></div><div class="map-scroll" id="map-scroll"></div></div>
   </section>
+  <aside class="srcpane" id="srcpane" aria-label="原文和资料" hidden><div class="sp-grip" id="sp-grip" title="拖动改宽窄"></div><div class="sp-head" id="sp-head"></div><div class="sp-body" id="sp-body"></div></aside>
 </div>
 <div class="selbar" id="selbar" role="toolbar" aria-label="选中的这段" hidden></div>
 <div class="cpop" id="cpop" role="menu" aria-label="给这一页标颜色" hidden></div>
@@ -678,6 +761,36 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       else if (/url\(\s*(?!['"]?\s*#)/i.test(v)) data.keepAttr = false;
     });
   }
+  // 侧栏用的小工具（回答里的「原文 第 4 页」按钮画的时候就要用，放在前面）
+  const SP_KEY = 'vl:src:' + location.pathname;
+  const ICONS = {
+    dir: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
+    file: 'M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8zM14 3.5V8h4.5',
+    list: 'M4 6.5h16M4 12h16M4 17.5h16',
+    out: 'M14 4.5h5.5V10M19.5 4.5 11 13M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10',
+    x: 'M6 6l12 12M18 6 6 18',
+  };
+  const ico = (d, w) => '<svg viewBox="0 0 24 24" width="' + (w || 16) + '" height="' + (w || 16) + '" aria-hidden="true"><path d="' + d + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop();
+  const srcUrl = (p) => 'api/src-file?path=' + encodeURIComponent(p);
+  // 「路径#page=4」「路径#L42-L49」拆开
+  function parseRef(ref) {
+    const m = /^(.*?)(?:#(?:page=(\d+)|L(\d+)(?:-L?(\d+))?))?$/.exec(String(ref || '').trim());
+    if (!m || !m[1]) return null;
+    return { path: m[1], page: m[2] ? +m[2] : 0, from: m[3] ? +m[3] : 0, to: m[4] ? +m[4] : m[3] ? +m[3] : 0 };
+  }
+  function refLabel(ref) {
+    const r = parseRef(ref);
+    if (!r) return '';
+    if (r.page) return (/\.pdf$/i.test(r.path) ? '原文' : baseName(r.path)) + ' 第 ' + r.page + ' 页';
+    if (r.from) return baseName(r.path) + ' 第 ' + r.from + (r.to > r.from ? '–' + r.to : '') + ' 行';
+    return baseName(r.path);
+  }
+  function srcChip(ref) {
+    const l = refLabel(ref);
+    return l ? '<button type="button" class="srcref" data-src="' + esc(ref) + '">' + ico(ICONS.file, 13) + esc(l) + '</button>' : '';
+  }
+  const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return ''; } };
   function md(src) {
     let text = String(src == null ? '' : src);
     // 公式：$$…$$、\[…\] 单独一行（\tag{3} 的编号排在最右边），$…$、\(…\) 在行内。先换成记号，免得 Markdown 动里面的 _ 和 *；
@@ -696,7 +809,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     }
     let html;
     if (window.marked && window.DOMPurify) {
-      try { html = DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true })); } catch { /* 退回纯文本 */ }
+      // 指到原文的链接 [第 4 页](src:路径#page=4)：换成页内的记号，清理时不会被当成外部地址去掉，点了在侧栏打开
+      const linked = text.replace(/\]\(\s*<?src:([^)>\n]+?)>?\s*\)/g, (_, ref) => '](#vlsrc=' + encodeURIComponent(ref.trim()) + ')');
+      try { html = DOMPurify.sanitize(marked.parse(linked, { breaks: true, gfm: true })); } catch { /* 退回纯文本 */ }
+      if (html != null) html = html.replace(/<a href="#vlsrc=([^"]*)"/g, (_, ref) => '<a class="srcref" href="#" data-src="' + esc(safeDecode(ref)) + '"');
     }
     if (html == null) html = text.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
     return maths.length ? html.replace(/<p>\s*VLMATH(\d+)X\s*<\/p>|VLMATH(\d+)X/g, (_, a, b) => maths[a ?? b] ?? '') : html;
@@ -726,6 +842,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     inputs: {}, // 各张备注卡片里打了一半的字
     open: new Set(), // 课程里点开的折叠块（老师原话、自测题的答案）：重画后还开着
     stepAt: {}, // 一步步的图现在在第几步：重画后还在那一步
+    src: { open: false, tab: '', roots: null, pdf: '', cur: null, opened: {}, lists: {}, loaded: false }, // 右边的侧栏
   };
 
   // ---------- 图：每种一个画法 ----------
@@ -886,7 +1003,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       console.warn('图没画出来', e);
       inner = '<p class="hint">这张图没画出来。</p>';
     }
-    return '<figure class="view-fig v-' + esc(v.kind) + '" aria-label="' + esc(v.alt || KINDS[v.kind]) + '">' + (v.title ? '<figcaption class="vt">' + esc(v.title) + '</figcaption>' : '') + inner + '</figure>';
+    return '<figure class="view-fig v-' + esc(v.kind) + '" aria-label="' + esc(v.alt || KINDS[v.kind]) + '">' + (v.title ? '<figcaption class="vt">' + esc(v.title) + '</figcaption>' : '') + inner + (str(v.src) ? srcChip(v.src) : '') + '</figure>';
   }
   // 画进页面以后：每张图里的 id 加上前缀（几张图都叫 arrow 也不会串）；宽度不超过它画的宽度
   let idSeq = 0;
@@ -922,6 +1039,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (b.t === 'fold') {
       return '<details class="fold' + (b.kind ? ' fold-' + esc(b.kind) : '') + '"' + (key ? ' data-fold="' + esc(key) + '"' + (S.open.has(key) ? ' open' : '') : '') + '><summary>' + esc(b.title) + '</summary><div class="md">' + md(b.md) + '</div></details>';
     }
+    // 接着可以问：两三个问题，点了就问（只在这一页最后一个回答下面显示，见样式）
+    if (b.t === 'next') return '<div class="nextq"><p>接着可以问</p><div>' + arr(b.qs).map((q) => '<button type="button" data-nextq="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div></div>';
     if (b.t === 'saved') {
       const name = String(b.path).replace(/^\.?\/?files\//, '');
       return '<button type="button" class="saved" data-file="' + esc(name) + '">已存到资料：' + esc(name) + (b.note ? '<small>' + esc(b.note) + '</small>' : '') + '</button>';
@@ -988,6 +1107,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (o.t === 'text' && str(o.md)) blocks.push({ t: 'text', md: String(o.md) });
       else if (o.t === 'view' && RENDER[o.kind]) blocks.push(o);
       else if (o.t === 'saved' && str(o.path)) blocks.push({ t: 'saved', path: String(o.path), note: String(o.note || '') });
+      else if (o.t === 'next' && arr(o.qs).some(str)) blocks.push({ t: 'next', qs: arr(o.qs).filter(str).map((x) => String(x).slice(0, 200)).slice(0, 4) });
     }
     if (!blocks.length && str(raw)) blocks.push({ t: 'text', md: String(raw).trim() });
     return blocks;
@@ -1166,7 +1286,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     question = String(question || '').trim();
     if (!question || !ready()) return;
     const draft = S.draft && S.draft.t === t ? S.draft : null;
-    const p = { q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, text: '', status: '', started: Date.now(), ctl: new AbortController() };
+    const p = { route: Number.isInteger(opt.route) ? opt.route : undefined, q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, text: '', status: '', started: Date.now(), ctl: new AbortController() };
     S.pending = p;
     if (p.card) { delete S.inputs[t]; S.active = t; } else { $('ask-input').value = ''; autosize(); }
     renderStream(!p.card && !p.near);
@@ -1210,7 +1330,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   async function settle(p, blocks, interrupted) {
     S.pending = null;
-    const qa = { id: newId(), at: now(), q: p.q, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
+    const qa = { id: newId(), at: now(), q: p.q, route: p.route, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
     for (const k of Object.keys(S.stepAt)) if (k.startsWith('pending:')) { S.stepAt[qa.id + ':' + k.slice(8)] = S.stepAt[k]; delete S.stepAt[k]; }
     S.qas.push(qa);
     if (S.draft && S.draft.t === p.t) S.draft = null;
@@ -1422,6 +1542,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     box.scrollTop = scroll || atBottom ? box.scrollHeight : top;
     renderCrumbs();
     markPart();
+    if (S.src.open && S.src.tab === 'route') renderSrc();
   }
   function renderPending() {
     const el = $('pending');
@@ -2188,6 +2309,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     const del = x.closest('[data-del]');
     if (del) { if (del.dataset.del === delArm) deleteNote(del.dataset.del); else armDelete(del.dataset.del); return; }
     disarmDelete();
+    if (x.closest('#srcpane')) return; // 侧栏自己管自己的点击
+    // 侧栏开着时点划线的备注：备注栏收起来了，先关侧栏再点开那张卡片
+    if (S.src.open && x.closest('#main .cm')) closeSrc();
     // 课程：点时间，视频跳过去；一步步的图翻页；截图看大图；顶栏跳到预习、学、复习
     const ts = x.closest('.ts');
     if (ts && window.getSelection().isCollapsed) { e.preventDefault(); openVideo(+ts.dataset.ts); return; }
@@ -2215,6 +2339,10 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (go) { closeMap(); navigate(go.dataset.go, { qa: go.dataset.qa, mark: go.dataset.mark != null ? +go.dataset.mark : null, in: go.dataset.in }); return; }
     const s = x.closest('[data-starter]');
     if (s) { ask(arr(TOPIC.starters)[+s.dataset.starter]); return; }
+    const nq = x.closest('[data-nextq]');
+    if (nq) { ask(nq.dataset.nextq); return; }
+    const sr = x.closest('[data-src]');
+    if (sr) { e.preventDefault(); openSrcRef(sr.dataset.src); return; }
     const f = x.closest('[data-file]');
     if (f) { openFile(f.dataset.file); return; }
     const back = x.closest('[data-back]');
@@ -2294,6 +2422,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   show({});
   renderComposer();
 
+  if (window.__VL_SRC) loadRoots();
   connectLocal().then((svc) => {
     S.sample = svc ? svc.sample : null;
     S.db = svc ? svc.db : null;
@@ -2305,6 +2434,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         S.qas = s.docs.map((d) => d.data()).filter((q) => q && q.id);
         if (S.draft && S.draft.retell && pageQAs(S.draft.t).length) S.draft = null;
         if (first) { first = false; show({ qa: hashParam('q') || undefined, fig: hashParam('i') || undefined }); askFromHome(); } else renderStream();
+      });
+      // 侧栏：上次开着就接着开（窄窗口不自动开，免得一进来就被盖住）
+      loadRoots().then(() => {
+        let tab = null;
+        try { tab = localStorage.getItem(SP_KEY); } catch { /* 记不住也能用 */ }
+        if ((tab === 'doc' || tab === 'route') && innerWidth >= 900) openSrc(tab);
       });
     }
     renderComposer();
@@ -2414,6 +2549,251 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     try { history.replaceState(history.state, '', location.pathname + location.hash); } catch { /* 本地文件打开时不改地址 */ }
     if (!S.qas.length && !S.page && !S.pending) ask(q);
   }
+
+  // ---------- 右边的侧栏：原文、文件、路线 ----------
+  // 资料从本机服务只读地取（api/src-roots、api/src-ls、api/src-file，只认 uploads/、sources 里的本机路径、files/）。
+  // 关着的时候什么都不取；PDF 交给浏览器自带的阅读器（iframe），不在页面里排版
+  async function loadRoots() {
+    // check.mjs 打开的本地文件没有服务：用它给的资料
+    if (window.__VL_SRC && !S.src.loaded) { S.src.roots = arr(window.__VL_SRC.roots); S.src.pdf = window.__VL_SRC.pdf || ''; S.src.loaded = true; renderSrcButton(); return; }
+    if (S.src.loaded || !S.files) return;
+    try {
+      const r = await fetch('api/src-roots', { cache: 'no-store' });
+      const j = await r.json();
+      S.src.roots = arr(j.roots);
+      S.src.pdf = j.pdf || '';
+      S.src.loaded = true;
+    } catch { S.src.roots = []; }
+    renderSrcButton();
+  }
+  function hasDocs() { return arr(S.src.roots).length > 0; }
+  function renderSrcButton() {
+    const b = $('btn-src');
+    // 有资料：「原文」（有 PDF）或「文件」；没有资料也能看路线
+    b.hidden = COURSE() || (!hasDocs() && !arr(TOPIC.route).length && !S.files);
+    b.textContent = S.src.pdf ? '原文' : hasDocs() ? '文件' : '路线';
+    b.setAttribute('aria-pressed', String(S.src.open));
+    b.classList.toggle('on', S.src.open);
+  }
+  function openSrc(tab) {
+    S.src.open = true;
+    S.src.tab = tab || S.src.tab || (hasDocs() ? 'doc' : 'route');
+    if (S.src.tab === 'doc' && !S.src.cur && S.src.pdf) S.src.cur = { path: S.src.pdf, page: 0, from: 0, to: 0 };
+    try { localStorage.setItem(SP_KEY, S.src.tab); } catch { /* 记不住也能用 */ }
+    $('app').classList.add('src-on');
+    $('srcpane').hidden = false;
+    renderSrc();
+    renderSrcButton();
+    renderStream();
+  }
+  function closeSrc() {
+    S.src.open = false;
+    try { localStorage.removeItem(SP_KEY); } catch { /* 记不住也能用 */ }
+    $('app').classList.remove('src-on');
+    $('srcpane').hidden = true;
+    $('sp-body').innerHTML = ''; // PDF 阅读器一起关掉，不占内存
+    renderSrcButton();
+    renderStream();
+  }
+  // 回答里的「原文 第 4 页」：打开侧栏，跳到那一页 / 那几行
+  async function openSrcRef(ref) {
+    const r = parseRef(ref);
+    if (!r) return;
+    await loadRoots();
+    S.src.cur = r;
+    openSrc('doc');
+  }
+  function renderSrc() {
+    if (!S.src.open) return;
+    const docs = hasDocs();
+    if (S.src.tab === 'doc' && !docs) S.src.tab = 'route';
+    const cur = S.src.cur;
+    $('sp-head').innerHTML = (docs ? '<button type="button" class="sp-tab' + (S.src.tab === 'doc' ? ' on' : '') + '" data-sp-tab="doc">' + (S.src.pdf ? '原文' : '文件') + '</button>' : '') +
+      '<button type="button" class="sp-tab' + (S.src.tab === 'route' ? ' on' : '') + '" data-sp-tab="route">路线</button><span class="grow"></span>' +
+      (S.src.tab === 'doc' && cur ? '<span class="sp-name" title="' + esc(cur.path) + '">' + esc(baseName(cur.path)) + '</span><button type="button" class="sp-icon' + (S.src.tree ? ' on' : '') + '" data-sp-tree title="全部文件">' + ico(ICONS.list) + '</button><a class="sp-icon" href="' + esc(srcUrl(cur.path) + (cur.page ? '#page=' + cur.page : '')) + '" target="_blank" rel="noopener" title="在新窗口打开">' + ico(ICONS.out) + '</a>' : '') +
+      '<button type="button" class="sp-icon" data-sp-close title="关上侧栏">' + ico(ICONS.x) + '</button>';
+    if (S.src.tab === 'route') { renderRoute(); return; }
+    const body = $('sp-body');
+    const showTree = !cur || S.src.tree;
+    body.className = 'sp-body' + (cur ? '' : ' tree-only');
+    // 正在看的那个文件不重载（PDF 阅读器重载会闪、会回到第一页）
+    const view = body.querySelector('.sp-view');
+    const same = view && view.dataset.path === (cur ? cur.path : '');
+    if (!same) body.innerHTML = '<div class="sp-tree" id="sp-tree"></div>' + (cur ? '<div class="sp-view" data-path="' + esc(cur.path) + '"></div>' : '');
+    $('sp-tree').hidden = !showTree;
+    if (showTree) { renderTree(); if (cur) revealInTree(cur.path); }
+    if (cur) showFile(body.querySelector('.sp-view'), cur, same);
+  }
+  // 文件树：根一行一个，点开才去读那一层
+  function renderTree() {
+    const item = (p, name, dir, depth) => {
+      const open = dir && S.src.opened[p];
+      const list = S.src.lists[p];
+      const on = S.src.cur && S.src.cur.path === p;
+      return '<li><button type="button" class="ti' + (depth ? '' : ' root') + (on ? ' on' : '') + '" data-sp-' + (dir ? 'dir' : 'file') + '="' + esc(p) + '" title="' + esc(p) + '">' + ico(dir ? ICONS.dir : ICONS.file, 15) + '<span>' + esc(name) + '</span></button>' +
+        (open && list ? '<ul>' + list.items.map((it) => item(joinPath(p, it.name), it.name, it.dir, depth + 1)).join('') + (list.more ? '<li><span class="ti more">还有 ' + list.more + ' 项没列出</span></li>' : '') + '</ul>' : open ? '<ul><li><span class="ti more">正在读…</span></li></ul>' : '') + '</li>';
+    };
+    $('sp-tree').innerHTML = '<ul>' + arr(S.src.roots).map((r) => item(r.path, r.name, r.dir, 0)).join('') + '</ul>';
+    // 只有一个文件夹：第一次打开就展开它（收起来以后不再自己展开）
+    const only = arr(S.src.roots).length === 1 && S.src.roots[0];
+    if (only && only.dir && S.src.opened[only.path] === undefined) toggleDir(only.path);
+  }
+  function joinPath(dir, name) { return dir.replace(/[\\/]+$/, '') + (dir.includes('\\') && !dir.includes('/') ? '\\' : '/') + name; }
+  // 打开文件树时，把正在看的文件所在的那几层展开
+  async function revealInTree(file) {
+    const root = arr(S.src.roots).find((r) => r.dir && (file.startsWith(r.path + '/') || file.startsWith(r.path + '\\')));
+    if (!root) return;
+    const parts = file.slice(root.path.length + 1).split(/[\\/]/).slice(0, -1);
+    let p = root.path;
+    for (const name of [root.path, ...parts.map((x) => (p = joinPath(p, x)))]) {
+      if (S.src.opened[name] && S.src.lists[name]) continue;
+      S.src.opened[name] = true;
+      try { const r = await fetch('api/src-ls?path=' + encodeURIComponent(name), { cache: 'no-store' }); S.src.lists[name] = r.ok ? await r.json() : { items: [], more: 0 }; } catch { S.src.lists[name] = { items: [], more: 0 }; }
+    }
+    if (S.src.open && S.src.tab === 'doc' && $('sp-tree')) renderTree();
+  }
+  async function toggleDir(p) {
+    S.src.opened[p] = !S.src.opened[p];
+    renderTree();
+    if (!S.src.opened[p] || S.src.lists[p]) return;
+    try {
+      const r = await fetch('api/src-ls?path=' + encodeURIComponent(p), { cache: 'no-store' });
+      S.src.lists[p] = r.ok ? await r.json() : { items: [], more: 0 };
+    } catch { S.src.lists[p] = { items: [], more: 0 }; }
+    if (S.src.open && S.src.tab === 'doc') renderTree();
+  }
+  // 预览：PDF 用浏览器的阅读器，图片直接放，代码和笔记带行号（回答里提到的几行标黄、滚过去），Markdown 排好
+  async function showFile(view, cur, same) {
+    const url = srcUrl(cur.path);
+    if (/\.pdf$/i.test(cur.path)) {
+      // 不要缩略图那一栏（侧栏本来就窄），按宽度排满
+      const want = url + '#page=' + (cur.page || 1) + '&navpanes=0&view=FitH';
+      const f = view.querySelector('iframe');
+      if (f) { if (f.dataset.want !== want) { f.dataset.want = want; f.src = want; } return; }
+      view.innerHTML = '<iframe title="' + esc(baseName(cur.path)) + '" data-want="' + esc(want) + '" src="' + esc(want) + '"></iframe>';
+      return;
+    }
+    if (/\.(png|jpe?g|gif|webp)$/i.test(cur.path)) { if (!same) view.innerHTML = '<img src="' + esc(url) + '" alt="' + esc(baseName(cur.path)) + '">'; return; }
+    if (same && view.dataset.loaded) { markLines(view, cur); return; }
+    view.innerHTML = '<p class="sp-empty">正在读…</p>';
+    let text = '';
+    let cut = false;
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (r.status === 415) { view.innerHTML = '<p class="sp-empty">这个文件不能在这里预览。<br><a class="btn sm" href="' + esc(url) + '" target="_blank" rel="noopener">在新窗口打开</a></p>'; return; }
+      if (!r.ok) throw new Error('read');
+      text = await r.text();
+      cut = !!r.headers.get('X-VL-Truncated');
+    } catch { view.innerHTML = '<p class="sp-empty">读不了这个文件（可能被移走了）。</p>'; return; }
+    if (S.src.cur !== cur) return; // 读的时候又点了别的
+    view.dataset.loaded = '1';
+    const head = '<div class="sp-file"><span>' + esc(cur.path) + '</span><span></span></div>';
+    if (/\.(md|markdown)$/i.test(cur.path) && !cur.from) { view.innerHTML = head + '<div class="md sp-md">' + md(text) + '</div>'; return; }
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const MAX = 20000;
+    view.innerHTML = head + '<pre class="sp-code">' + lines.slice(0, MAX).map((l, i) => '<div data-ln="' + (i + 1) + '"><i>' + (i + 1) + '</i>' + esc(l) + '</div>').join('') + '</pre>' +
+      (cut || lines.length > MAX ? '<p class="sp-empty">文件太大，只显示了前面一部分。</p>' : '');
+    markLines(view, cur);
+  }
+  function markLines(view, cur) {
+    view.querySelectorAll('.sp-code .hl').forEach((d) => d.classList.remove('hl'));
+    const tag = view.querySelector('.sp-file span:last-child');
+    if (tag) tag.textContent = cur.from ? '回答里提到第 ' + cur.from + (cur.to > cur.from ? '–' + cur.to : '') + ' 行' : '';
+    if (!cur.from) return;
+    for (let n = cur.from; n <= Math.max(cur.from, cur.to); n++) { const d = view.querySelector('[data-ln="' + n + '"]'); if (d) d.classList.add('hl'); }
+    const first = view.querySelector('[data-ln="' + cur.from + '"]');
+    if (first) view.scrollTop = Math.max(0, first.offsetTop - 80);
+  }
+  // 路线：topic.json 的 route。问过（这一步发出去的问题有回答）打勾，复述过写出来，第一个没问过的是下一步
+  function routeState() {
+    const route = arr(TOPIC.route).filter((r) => r && str(r.title));
+    const asked = route.map((_, i) => S.qas.filter((q) => q.route === i && !isRetellPage(q)));
+    const retold = asked.map((qs) => qs.some((q) => S.qas.some((r) => r.retell && r.retell.qa === q.id)));
+    const next = asked.findIndex((qs) => !qs.length);
+    return { route, asked, retold, next };
+  }
+  function isRetellPage(q) { return !!(q.thread && S.qas.some((r) => r.thread === q.thread && r.retell)); }
+  function renderRoute() {
+    const body = $('sp-body');
+    body.className = 'sp-body';
+    const { route, asked, retold, next } = routeState();
+    if (!route.length) {
+      body.innerHTML = '<div class="route"><p class="sp-empty">' + (TOPIC.routing ? '正在按资料排学习路线，一两分钟就好。' : '这个项目还没有学习路线：把要弄懂的东西排成几步，问过的自动打勾，下一步该学什么一眼就知道。<br><button type="button" class="btn primary sm" data-sp-plan' + (S.files ? '' : ' disabled') + '>排一条学习路线</button>') + '</p></div>';
+      return;
+    }
+    const done = asked.filter((qs) => qs.length).length;
+    const busy = !!S.pending;
+    body.innerHTML = '<div class="route"><h4>' + esc(TOPIC.title) + '</h4><p class="sub">' + done + ' / ' + route.length + ' 步</p><div class="rbar"><i style="width:' + Math.round(done / route.length * 100) + '%"></i></div>' +
+      route.map((r, i) => {
+        const st = asked[i].length ? 'done' : i === next ? 'next' : '';
+        const meta = [r.src ? refLabel(r.src).replace(/^原文 /, '') : '', retold[i] ? '复述过' : asked[i].length > 1 ? '问过 ' + asked[i].length + ' 次' : ''].filter(Boolean).join(' · ');
+        return '<div class="ri ' + st + '" data-sp-step="' + i + '" title="' + esc(r.ask) + '"><span class="dot">' + (st === 'done' ? '✓' : i + 1) + '</span><div><b>' + esc(r.title) + '</b>' + (r.note ? '<span>' + esc(r.note) + '</span>' : '') +
+          (st === 'next' ? '<button type="button" class="btn primary sm" data-sp-ask="' + i + '"' + (busy ? ' disabled' : '') + '>讲这一步</button>' : '') + '</div>' + (meta ? '<small>' + esc(meta) + '</small>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
+  function askRoute(i) {
+    const r = arr(TOPIC.route)[i];
+    if (!r || S.pending) return;
+    // 路线的问题都问在开头那一页
+    if (S.page) navigate('', {});
+    ask(r.ask, { t: '', route: i });
+  }
+  $('btn-src').addEventListener('click', async () => {
+    if (S.src.open) { closeSrc(); return; }
+    await loadRoots();
+    openSrc();
+  });
+  $('srcpane').addEventListener('click', (e) => {
+    const x = e.target;
+    const tab = x.closest('[data-sp-tab]');
+    if (tab) { S.src.tab = tab.dataset.spTab; if (S.src.tab === 'doc' && !S.src.cur && S.src.pdf) S.src.cur = { path: S.src.pdf, page: 0, from: 0, to: 0 }; try { localStorage.setItem(SP_KEY, S.src.tab); } catch { /* 记不住也能用 */ } renderSrc(); return; }
+    if (x.closest('[data-sp-close]')) { closeSrc(); return; }
+    if (x.closest('[data-sp-tree]')) { S.src.tree = !S.src.tree; renderSrc(); return; }
+    const d = x.closest('[data-sp-dir]');
+    if (d) { toggleDir(d.dataset.spDir); return; }
+    const f = x.closest('[data-sp-file]');
+    if (f) { S.src.cur = { path: f.dataset.spFile, page: 0, from: 0, to: 0 }; S.src.tree = false; renderSrc(); return; }
+    const a = x.closest('[data-sp-ask]');
+    if (a) { askRoute(+a.dataset.spAsk); return; }
+    if (x.closest('[data-sp-plan]')) {
+      x.closest('[data-sp-plan]').disabled = true;
+      fetch('api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(() => { TOPIC.routing = true; renderRoute(); }).catch(() => toast('没连上本机服务。'));
+      return;
+    }
+    // 点一步：问过就跳到那个回答；有原文就在原文里翻到那里
+    const st = x.closest('[data-sp-step]');
+    if (st) {
+      const i = +st.dataset.spStep;
+      const r = arr(TOPIC.route)[i];
+      const q = S.qas.find((x) => x.route === i);
+      if (q) navigate(pageOf(q), { qa: q.id });
+      else if (r && str(r.src) && hasDocs()) openSrcRef(r.src);
+    }
+  });
+  // 拖左边的竖条改宽窄，记在浏览器里
+  (() => {
+    let w = 520;
+    try { w = +localStorage.getItem('vl:srcw') || 520; } catch { /* 用默认 */ }
+    const set = (v) => { w = Math.round(Math.max(340, Math.min(v, innerWidth * 0.7))); $('app').style.setProperty('--srcw', w + 'px'); };
+    set(w);
+    const g = $('sp-grip');
+    g.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      g.setPointerCapture(e.pointerId);
+      g.classList.add('drag');
+      // 拖的时候 PDF 阅读器会吃掉鼠标事件，先让它不接
+      document.querySelectorAll('.sp-view iframe').forEach((f) => { f.style.pointerEvents = 'none'; });
+      const move = (ev) => set(innerWidth - ev.clientX);
+      const up = () => {
+        g.classList.remove('drag');
+        g.removeEventListener('pointermove', move);
+        document.querySelectorAll('.sp-view iframe').forEach((f) => { f.style.pointerEvents = ''; });
+        try { localStorage.setItem('vl:srcw', String(w)); } catch { /* 记不住也能用 */ }
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('pointerup', up, { once: true });
+    });
+  })();
   // 项目本身变了（刚开的项目起好了标题、底稿、可以接着问的问题）：换上新的，不刷新页面
   async function topicChanged() {
     try {
@@ -2422,6 +2802,9 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (!j || !j.topic) return;
       TOPIC = j.topic;
       document.title = TOPIC.title || document.title;
+      // 导入的资料、路线可能变了（开题补上了 uploads/、排好了路线）
+      S.src.loaded = false;
+      loadRoots().then(() => { if (S.src.open) renderSrc(); });
       if (S.pending) renderCrumbs(); else renderStream();
     } catch { /* 下一轮再说 */ }
   }

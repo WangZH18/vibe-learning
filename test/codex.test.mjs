@@ -36,7 +36,8 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
     if (prompt === 'tierfail' && tier) return out({ method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Invalid service_tier: priority' } } } });
     out({ method: 'item/started', params: { item: { type: 'reasoning', id: 'r0' } } });
     out({ method: 'thread/tokenUsage/updated', params: { tokenUsage: { total: { inputTokens: 900, cachedInputTokens: 800, outputTokens: 50, reasoningOutputTokens: 20 } } } });
-    const answer = prompt.includes('开题') || prompt.includes('JSON') ? JSON.stringify({ title: 'Codex 测试', scope: '测试', brief: '假的', starters: ['为什么？'] }) : '中文流式回答 & % " test';
+    const answer = prompt.includes('还没有学习路线') ? '路线如下：' + JSON.stringify({ route: [{ title: '第一步', note: '先看全貌', ask: '讲讲第一步' }, { title: '', ask: '没标题的不要' }] })
+      : prompt.includes('开题') || prompt.includes('JSON') ? JSON.stringify({ title: 'Codex 测试', scope: '测试', brief: '假的', starters: ['为什么？'], route: [{ title: '全貌', note: '它在解决什么', ask: '这篇在解决什么？', src: 'uploads/a.pdf#page=1' }] }) : '中文流式回答 & % " test';
     // 先说一句开场白、去读个文件，再正式回答：开场白要作废
     out({ method: 'item/started', params: { item: { type: 'agentMessage', id: 'a0' } } });
     out({ method: 'item/agentMessage/delta', params: { itemId: 'a0', delta: '我先看看' } });
@@ -131,6 +132,20 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
       await new Promise((r) => setTimeout(r, 100));
     }
     assert.equal(topic.title, 'Codex 测试');
+    assert.deepEqual(topic.route, [{ title: '全貌', note: '它在解决什么', ask: '这篇在解决什么？', src: 'uploads/a.pdf#page=1' }], '开题时排好学习路线');
+
+    // 老项目没有路线：页面上点「排一条学习路线」，后台排好写回 topic.json
+    const tf = path.join(data, slug, 'topic.json');
+    fs.writeFileSync(tf, JSON.stringify({ ...topic, route: undefined }));
+    assert.equal((await fetch(base + '/' + slug + '/api/route', { method: 'POST', headers, body: '{}' })).status, 200);
+    let routed;
+    for (let i = 0; i < 100; i++) {
+      routed = JSON.parse(fs.readFileSync(tf, 'utf8'));
+      if (!routed.routing && routed.route) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    assert.deepEqual(routed.route, [{ title: '第一步', note: '先看全貌', ask: '讲讲第一步' }]);
+    assert.equal(routed.routing, undefined, '排完去掉「正在排」');
 
     const ask = async (content, extra = {}) => {
       const r = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content }], ...extra }) });
@@ -184,7 +199,7 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
     const calls = turnsLog();
     const research = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'read-only');
     const learn = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'workspace-write');
-    const learnTurn = calls.filter((c) => c.method === 'turn/start')[1];
+    const learnTurn = calls.slice(calls.indexOf(learn)).find((c) => c.method === 'turn/start');
     assert.ok(research, '开题只读');
     assert.equal(calls.find((c) => c.method === 'turn/start').params.effort, 'high', '开题用深入');
     assert.ok(learn, '回答问题可写');
