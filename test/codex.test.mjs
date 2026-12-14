@@ -140,6 +140,7 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
     assert.equal(fs.realpathSync(learn.cwd), fs.realpathSync(path.join(data, slug, 'files')), '回答时工作目录是 files/');
     assert.equal(learn.params.config.mcp_servers.mine.enabled, false, '关掉学习者自己的 MCP');
     assert.equal(learn.params.config.features.computer_use, false);
+    assert.equal(learn.params.config.web_search, 'live', '官方接口开着网页搜索');
     assert.match(learn.params.baseInstructions, /只读这个学习项目的文件夹/);
     assert.deepEqual(learnTurn.params.sandboxPolicy, { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false });
     assert.equal(learnTurn.params.effort, 'high');

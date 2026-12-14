@@ -35,6 +35,10 @@
 | 运行命令 | 不能 | 能运行命令（为了读文件），但在沙箱里：不能联网、只能写上面两处；提示词要求只用只读命令 |
 | 其他 | 关掉 MCP、hook、记忆 | 关掉 MCP、技能、插件、浏览器、电脑控制、子任务等；会话不存记录；它要权限一律拒绝 |
 
+找 Codex：`VIBE_LEARNING_CODEX` / `install.ps1 -Codex <路径>` > PATH 里的 codex（npm、pnpm 垫片也认）> Codex 桌面应用自带的（`Get-AppxPackage OpenAI.Codex` 的 `app\resources\codex.exe`，再看 `%LOCALAPPDATA%\OpenAI\Codex\bin`）> VS Code 插件自带的。不用另外 npm 装。
+
+网页搜索：`settings.json` 的 `webSearch` 写了就照它；没写时，`config.toml` 用的是自定义接口（`model_provider` 不是 openai）就关掉，因为中转接口多半不支持。用自定义接口时 `codex login status` 会说没登录，不影响。
+
 Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 `codex`，照提示设置）。没设置好时服务会在 `server.log` 里记一句。
 
 ## Windows 验收步骤

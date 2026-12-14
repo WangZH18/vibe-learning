@@ -739,8 +739,7 @@ function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
     if (mode === 'none') Object.assign(features, { shell_tool: false, unified_exec: false });
     const config = {
       features,
-      // 用第三方接口（中转）时可能不支持网页搜索：settings.json 里写 "webSearch": false 关掉
-      web_search: mode === 'none' || set.webSearch === false ? 'disabled' : 'live',
+      web_search: mode !== 'none' && webSearchOn(set, conf?.config) ? 'live' : 'disabled',
       mcp_servers: Object.fromEntries(mcp.map((n) => [n, { enabled: false }])),
       skills: { config: [...skills].map((name) => ({ name, enabled: false })) },
     };
@@ -774,6 +773,13 @@ function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
   return { done, kill: () => { if (!over) finish({ error: 'cancelled', text }); } };
 }
 
+// 网页搜索：settings.json 的 webSearch 写了 true / false 就照它；没写时，用的是自己配的第三方接口（config.toml 的
+// model_provider 不是 openai）就关掉，中转接口多半不支持，开着会整个回答报错
+function webSearchOn(set, conf) {
+  if (typeof set.webSearch === 'boolean') return set.webSearch;
+  const provider = typeof conf?.model_provider === 'string' ? conf.model_provider.trim().toLowerCase() : '';
+  return !provider || provider === 'openai';
+}
 const baseName = (f) => String(f ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
 const cutText = (v) => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };
 // 它运行的命令：Codex 已经认出是读文件、列目录还是搜索

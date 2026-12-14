@@ -38,7 +38,8 @@ export function claudeSync(args, options = {}) {
 }
 
 // Codex：npm、pnpm、nvm 装的是 codex.cmd / codex.ps1（Windows）或 codex（软链），真正的入口是 @openai/codex/bin/codex.js；
-// 也认独立安装的 codex.exe 和 VS Code 的 Codex 插件自带的 codex.exe。VIBE_LEARNING_CODEX 可以指定完整路径（install.ps1 会把 PowerShell 找到的写进去）。
+// 也认独立安装的 codex.exe、Codex 桌面应用（Microsoft Store 包）自带的 codex.exe 和 VS Code 的 Codex 插件自带的 codex.exe。
+// VIBE_LEARNING_CODEX 可以指定完整路径（install.ps1 会把 PowerShell 找到的写进去）；那个文件不在了（比如应用升级换了目录）就照常去找。
 export function codexCommand(env = process.env) {
   const win = process.platform === 'win32';
   const override = String(env.VIBE_LEARNING_CODEX ?? '').trim().replace(/^"(.*)"$/, '$1');
@@ -48,8 +49,14 @@ export function codexCommand(env = process.env) {
     dirs.push(path.join(appData, 'npm'));
   }
   const names = win ? ['codex.exe', 'codex.cmd', 'codex.ps1'] : ['codex'];
-  const candidates = override ? [override] : [...dirs.flatMap(d => names.map(n => path.join(d, n))), ...(win ? vscodeCodex() : [])];
-  for (const file of candidates) {
+  const lists = [
+    override ? [override] : [],
+    dirs.flatMap(d => names.map(n => path.join(d, n))),
+    // 桌面应用：版本号在目录名里，升级会变，每次现找
+    win ? () => desktopCodex(env) : [],
+    win ? () => vscodeCodex() : [],
+  ];
+  for (const list of lists) for (const file of typeof list === 'function' ? list() : list) {
     try { if (!fs.statSync(file).isFile()) continue; } catch { continue; }
     if (/\.[cm]?js$/i.test(file)) return { file: process.execPath, args: [file] };
     if (win && /\.(cmd|bat|ps1)$/i.test(file)) {
@@ -79,6 +86,23 @@ export function shimTarget(file) {
     if (fs.existsSync(js)) return js;
   }
   return null;
+}
+
+// Codex 桌面应用（Microsoft Store 包 OpenAI.Codex）里的 app\resources\codex.exe：WindowsApps 目录列不出来，问 PowerShell 要安装位置。
+// 查一次大约一秒，记住结果；找不到再看 %LOCALAPPDATA%\OpenAI\Codex\bin 里应用下载的那份
+let desktopCache;
+function desktopCodex(env) {
+  if (desktopCache === undefined) {
+    desktopCache = [];
+    try {
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+        "Get-AppxPackage -Name 'OpenAI.Codex' | Sort-Object Version -Descending | ForEach-Object { $_.InstallLocation }"],
+        { encoding: 'utf8', timeout: 15000, windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] });
+      for (const dir of out.split(/\r?\n/).map(s => s.trim()).filter(Boolean)) desktopCache.push(path.join(dir, 'app', 'resources', 'codex.exe'));
+    } catch { /* 没装应用，或者 PowerShell 用不了 */ }
+  }
+  const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+  return [...desktopCache, path.join(local, 'OpenAI', 'Codex', 'bin', 'codex.exe')];
 }
 
 // VS Code（含 Cursor 等）的 Codex 插件自带的 codex.exe，取最新的一个
