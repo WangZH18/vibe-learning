@@ -4,6 +4,8 @@
 
 本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code。
 
+> 这是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。出处和改动见 [FORK.md](FORK.md)。
+
 ## Windows 本地版
 
 需要已安装 Node.js 18+、Claude Code，并在终端完成 `claude auth login`。不需要 WSL 或管理员权限。
