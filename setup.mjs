@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { setupWindows } from './windows/setup.mjs';
 import { dataHome } from './home.mjs';
 import { backendsFound, saveBackendChoice } from './platform.mjs';
+import { installSkills } from './skill.mjs';
 
 if (process.platform === 'win32') {
   setupWindows();
@@ -68,6 +69,12 @@ try {
   notes.push(`桌面上的快捷方式没放上（没有权限）。可以在「应用程序」里找到 ${NAME}，把它拖到桌面或程序坞。`);
 }
 
+// 登记成 Codex 的 skill（~/.agents/skills；装在 ~/.claude/skills 里的本身就是 Claude Code 的 skill）
+try {
+  const r = installSkills(HERE, process.env.VIBE_LEARNING_SKILL_HOME || undefined);
+  for (const s of r.skipped) notes.push(`没登记 skill 到 ${s.dir}：${s.why}。`);
+} catch (e) { notes.push('没登记成 skill：' + e.message); }
+
 // 4. 打开：图标会把服务开起来（代码更新过就重启），再打开浏览器
 let up = false;
 if (!process.env.VIBE_LEARNING_NO_OPEN) {
@@ -87,7 +94,7 @@ console.log(`
 
 以后怎么打开
   · 点桌面上的「${NAME}」（「应用程序」里也有，可以拖到程序坞）
-  · 或者在 Claude Code 里打 /vibe-learning
+  · 或者在 Claude Code 里打 /vibe-learning、在 Codex 里打 $vibe-learning，也可以直接说「用 vibe-learning 讲讲……」
 
 怎么用
   1. 在首页写一句想学的东西，按回车。AI 一边讲一边画图；有先后的事，图会分几页，点「下一步」往下翻。

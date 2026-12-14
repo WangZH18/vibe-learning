@@ -4,6 +4,9 @@
 //   node serve.mjs [项目]     服务没在跑就先在后台启动，再用浏览器打开首页（写了项目就打开那个项目）
 //   node serve.mjs stop       关掉服务
 //   node serve.mjs run        在前台运行（看日志、调试用）
+//   node serve.mjs --ask [问题] [--with <文件或文件夹>]…
+//                             开一个学习项目并打开学习页，页面自己问这句话（问题也可以从标准输入给）；
+//                             --with 是要它讲的论文、代码、笔记，只读不改。给 Claude Code、Codex 的 skill 用
 // 每个学习项目在数据目录下的 <项目>/ 里：topic.json 是项目本身，data/qa/ 是问答（一问一个 JSON 文件），
 // files/ 是页面上的 AI 存下的资料。
 // 页面里提问，走这台电脑上 Claude Code（claude -p）或 Codex（codex app-server）的登录，花的是它的额度。
@@ -52,6 +55,7 @@ let picking = false; // 选文件夹的窗口开着
 const cmd = process.argv[2] ?? '';
 if (cmd === 'run') serve();
 else if (cmd === 'stop') await stop();
+else if (cmd === '--ask') await askFromCli(process.argv.slice(3));
 else await open(cmd);
 
 // ---------- 命令 ----------
@@ -70,6 +74,14 @@ async function open(slug) {
     console.error(`没有这个学习项目：${path.join(ROOT, slug)}`);
     process.exit(1);
   }
+  await ensureRunning();
+  const url = BASE + '/' + (slug ? slug + '/' : '');
+  openBrowser(url);
+  console.log(`Vibe Learning：${url}`);
+}
+
+// 服务没在跑（或者代码改过）就在后台开起来
+async function ensureRunning() {
   let st = await status();
   if (st === 'other') {
     console.error(`端口 ${PORT} 被别的程序占用了。可以用环境变量 VIBE_LEARNING_PORT 换一个端口。`);
@@ -95,9 +107,50 @@ async function open(slug) {
       process.exit(1);
     }
   }
-  const url = BASE + '/' + (slug ? slug + '/' : '');
+}
+
+// node serve.mjs --ask [问题] [--with <路径>]…：开项目、打开学习页，页面自己问这句话
+async function askFromCli(args) {
+  const words = [];
+  const withPaths = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--with') {
+      if (!args[i + 1]) return cliFail('--with 后面要写文件或文件夹的路径。');
+      withPaths.push(path.resolve(args[++i].replace(/^~(?=[\\/]|$)/, os.homedir())));
+    } else words.push(args[i]);
+  }
+  let q = words.join(' ').trim();
+  // 问题也可以从标准输入给（多行、带引号时方便）；没接标准输入时不等它
+  if (!q && !process.stdin.isTTY) { try { q = fs.readFileSync(0, 'utf8').trim(); } catch { /* 没有标准输入 */ } }
+  const missing = withPaths.filter((p) => !fs.existsSync(p));
+  if (missing.length) return cliFail('找不到：' + missing.join('、'));
+  if (!q && !withPaths.length) return cliFail('写一句想学的，或者用 --with 给要讲的文件、文件夹。');
+  if (q.length > 4000) return cliFail('问题太长了，4000 字以内。');
+  await ensureRunning();
+  let project;
+  try {
+    const r = await fetch(BASE + '/api/new', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: BASE },
+      body: JSON.stringify({ q, ...(withPaths.length ? { folders: withPaths } : {}) }),
+    });
+    project = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(project.error === 'folder' ? '这些路径读不了：' + withPaths.join('、') : 'HTTP ' + r.status + (project.error ? ' ' + project.error : ''));
+    if (typeof project.slug !== 'string' || !SLUG.test(project.slug)) throw new Error('服务没给出项目名');
+  } catch (e) {
+    return cliFail(`没能开项目（${e.message}）。到首页 ${BASE}/ 看看。`);
+  }
+  // 新版服务会把第一句话传回来（只给了资料、没写问题时，它替学习者想好第一句）；旧版不认资料
+  if (withPaths.length && typeof project.q !== 'string') console.error('提醒：这个版本还不会读你给的资料，先更新 Vibe Learning。');
+  const first = typeof project.q === 'string' && project.q ? project.q : q;
+  const url = `${BASE}/${project.slug}/` + (first ? '?ask=' + encodeURIComponent(first) : '');
   openBrowser(url);
-  console.log(`Vibe Learning：${url}`);
+  console.log(`Vibe Learning：学习页开好了，回答在浏览器里，一般一两分钟写完。\n${url}`);
+}
+
+function cliFail(msg) {
+  console.error(msg);
+  process.exitCode = 1;
 }
 
 async function stop(quiet) {

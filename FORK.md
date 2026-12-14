@@ -23,6 +23,16 @@
 - [ ] **W2 待在真 Windows + 真 Codex 上验收**：能问答、能复述、图能画出来；步骤见下
 - [x] 导入项目和论文：首页带上文件夹（只记路径）或文件（传进 `uploads/`），PDF 转成文字放进 `pdf-text/`（Codex 读不了 PDF，Claude Code 读文字也更快），开题先读资料、写项目地图。`test/import.test.mjs` 各平台都跑
 - [ ] **导入待在真 Windows 上验收**：「＋ 文件夹」能弹出系统窗口（弹不出时能粘贴路径）、中文路径、拖进论文 PDF、开题写出 `files/项目地图.md`、第一个回答讲清全貌
+- [x] 一键更新、在 Codex 里一句话打开：`update.mjs`（Windows 的「更新 Vibe Learning」快捷方式）、`skill.mjs`（安装时登记 skill）、`serve.mjs --ask`。`test/update.test.mjs`、`test/ask.test.mjs` 各平台都跑
+- [ ] **待在真 Windows + Codex 桌面应用上验收**：双击「更新 Vibe Learning」能用浏览器下好并装进原文件夹；新开 Codex 对话说「用 vibe-learning 讲讲这个文件夹」能打开学习页
+
+## 安装位置、更新、在 Codex 里打开
+
+- **程序放哪都行**：`install.ps1` 认它自己所在的文件夹，文件夹叫什么都可以。
+- **更新不用删、不用改名**：`update.mjs` 把新版直接写进现在的程序文件夹。新版从哪来：git 克隆的就 `git pull`；命令里给了 ZIP 或文件夹就用它；GitHub 上能直接下载（仓库公开时）就下载；都不行就看「下载」文件夹里十分钟内下好的 `vibe-learning*.zip`，没有就用浏览器打开 `https://github.com/WangZH18/vibe-learning/archive/refs/heads/main.zip`（私有仓库，浏览器里登录着 GitHub 才下得了），等它下好。GitHub 的 ZIP 注释里是提交号，记进 `.vl-version`，一样就说已是最新。装了哪些文件记在 `.vl-files`，下次只删这里面、新版又没有的；`data-home.txt`、`data/`、`local/`、`work/`、启动入口不碰。装完用新版的 `setup.mjs` 重做入口、重新登记 skill（上次入口里写的 `$env:...` 设置照用），服务原来开着就重启。
+- **skill**：程序可以在 `D:\`，skill 目录只放 SKILL.md 的副本（开头一行写明程序文件夹）和 `app-dir.txt`。Codex 读 `~/.agents/skills/`，Claude Code 读 `~/.claude/skills/`。research-lockstep 的 `vl.mjs` 也从 `app-dir.txt` 找程序、从程序的 `data-home.txt` 找数据目录。
+- **`node serve.mjs --ask [问题] [--with <路径>]…`**：skill 用的那条命令。开服务、`POST /api/new`（`folders` 就是 `--with` 给的路径）、打开 `/<项目>/?ask=<第一句话>`。Windows 上问题放在参数里，不走标准输入（Windows PowerShell 5.1 往程序的标准输入送中文会变成问号）。
+- **Codex 的沙箱**：Codex 在沙箱里跑命令时，开起来的服务也在沙箱里，连不上 AI、写不了学习记录，所以 SKILL.md 让它为这一条命令申请在沙箱外运行（会问用户）。
 
 ## 用哪个 AI
 
@@ -61,3 +71,5 @@ Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 `codex`
 4. 双击 `Vibe Learning.lnk`，新建一个学习项目，问一个问题，做一次复述。
 5. 看 `D:\VibeLearning\data` 下有新项目文件夹，`C:\Users\<你>\.vibe-learning` 不存在或没变。
 6. `npm test` 全部通过（包括 Windows 测试）。
+7. 双击程序文件夹里的「更新 Vibe Learning」：浏览器下载 ZIP，窗口里显示装好了；程序文件夹名字没变，`data-home.txt` 还在，学习记录没动。再双击一次，说已经是最新版。
+8. 新开一个 Codex 对话，说「用 vibe-learning 讲讲 <某个文件夹或 PDF>」：Codex 申请在沙箱外运行一条 `node ... serve.mjs --ask ...`，同意后浏览器打开学习页，自己开始讲。
