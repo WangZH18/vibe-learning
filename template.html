@@ -462,7 +462,12 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .sc-v { font: 12.5px/1 var(--f-mono); color: var(--ink-2); white-space: nowrap; }
 
 /* formula：公式 */
-.fm { overflow-x: auto; font-size: 1.15em; padding: 6px 0; text-align: center; }
+.fm { overflow-x: auto; overflow-y: hidden; font-size: 1.15em; padding: 6px 0; text-align: center; }
+/* 公式：编号贴着右边，和论文一样；太长时自己横向滚动，不撑破页面 */
+.fm .katex-display, .md .katex-display { margin: .5em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+.md .katex-display { font-size: 1.08em; }
+.katex-display > .katex > .katex-html > .tag { padding-left: 1.5em; }
+.fm-parts dd p { margin: 0; }
 .fm-parts { margin: 0; display: grid; gap: 4px; font-size: 14px; }
 .fm-parts div { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
 .fm-parts dt { text-align: right; font-family: var(--f-mono); }
@@ -638,11 +643,36 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     });
   }
   function md(src) {
-    const text = String(src == null ? '' : src);
-    if (window.marked && window.DOMPurify) {
-      try { return DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true })); } catch { /* 退回纯文本 */ }
+    let text = String(src == null ? '' : src);
+    // 公式：$$…$$、\[…\] 单独一行（\tag{3} 的编号排在最右边），$…$、\(…\) 在行内。先换成记号，免得 Markdown 动里面的 _ 和 *；
+    // 清理完 HTML 再换回 KaTeX 排好的公式
+    const maths = [];
+    if (window.katex) {
+      const keep = (tex, display) => { maths.push(texHTML(tex, display)); return 'VLMATH' + (maths.length - 1) + 'X'; };
+      // 丢了反斜杠的 \theta、\frac 先改回去，不然认不出是公式
+      const math = (t) => t.replace(/\t(?=[a-z])/g, '\\t').replace(/\f/g, '\\f').replace(/\x08/g, '\\b').replace(/\v/g, '\\v')
+        .replace(/\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]/g, (_, a, b) => '\n\n' + keep(a ?? b, true) + '\n\n')
+        .replace(/\\\(([\s\S]+?)\\\)/g, (_, a) => keep(a, false))
+        // $…$：开头的 $ 后面、结尾的 $ 前面不是空格，结尾的 $ 后面不跟数字（「5 $ 和 10 $」不算公式）
+        .replace(/(^|[^\\$])\$(?!\s)((?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)/g, (_, pre, a) => pre + keep(a, false));
+      // 代码里的 $ 不是公式：只换代码以外的部分
+      text = text.split(/(```[\s\S]*?(?:```|$)|`[^`\n]+`)/).map((part, i) => (i % 2 ? part : math(part))).join('');
     }
-    return text.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+    let html;
+    if (window.marked && window.DOMPurify) {
+      try { html = DOMPurify.sanitize(marked.parse(text, { breaks: true, gfm: true })); } catch { /* 退回纯文本 */ }
+    }
+    if (html == null) html = text.split(/\n{2,}/).map((p) => '<p>' + esc(p).replace(/\n/g, '<br>') + '</p>').join('');
+    return maths.length ? html.replace(/<p>\s*VLMATH(\d+)X\s*<\/p>|VLMATH(\d+)X/g, (_, a, b) => maths[a ?? b] ?? '') : html;
+  }
+  // AI 在 JSON 里把 \frac、\tag 只写了一个反斜杠时，读出来会变成换页符、制表符：在公式里改回去
+  // 换行后面紧跟着 eq、abla、u 这类（\neq、\nabla、\nu 丢了反斜杠），而且前面不是 \\ 换行时，才当成丢了反斜杠
+  const TEX_N = /(?<!\\\\[ \t]*)\n(?=(?:eq|abla|u|ot|otin|exists|i|leq|geq|ewline|mid|cong|sim|subseteq|supseteq|parallel|leftarrow|rightarrow|Leftarrow|Rightarrow|prec|succ|olimits|oindent)(?![A-Za-z]))/g;
+  const fixTex = (t) => String(t ?? '').replace(/\t/g, '\\t').replace(/\f/g, '\\f').replace(/\x08/g, '\\b').replace(/\r(?!\n)/g, '\\r').replace(/\v/g, '\\v').replace(TEX_N, '\\n');
+  // KaTeX 排好的公式（它自己只生成安全的标签，不用再清理）；排不了就原样显示
+  function texHTML(tex, display) {
+    const t = fixTex(tex).trim();
+    try { return katex.renderToString(t, { throwOnError: false, displayMode: display, strict: 'ignore', trust: false, output: 'html' }); } catch { return '<code>' + esc(t) + '</code>'; }
   }
 
   // ---------- 状态 ----------
@@ -799,11 +829,15 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       const svg = DOMPurify.sanitize(src, { USE_PROFILES: { svg: true, svgFilters: true }, FORBID_TAGS: ['style', 'image', 'foreignObject', 'a', 'script'] });
       return '<div class="dw">' + svg + '</div>';
     },
+    // 公式像论文里那样：居中排好，编号（tag，比如论文里的 3 或 3a）紧靠右边；parts 里的符号也用公式排
     formula(v) {
-      let tex = '<code>' + esc(v.tex) + '</code>';
-      if (window.katex) { try { tex = katex.renderToString(String(v.tex || ''), { throwOnError: false, displayMode: true }); } catch { /* 用原文 */ } }
+      let t = fixTex(v.tex);
+      const tag = String(v.tag ?? '').trim().replace(/^\((.*)\)$/, '$1');
+      if (tag && !/\\tag\*?\{/.test(t)) t += ' \\tag{' + tag.replace(/[{}\\]/g, '') + '}';
+      const tex = window.katex ? texHTML(t, true) : '<code>' + esc(t) + '</code>';
+      const sym = (x) => (window.katex && /[\\^_{]/.test(String(x ?? '')) ? texHTML(x, false) : esc(x));
       return '<div class="fm">' + tex + '</div>' +
-        (arr(v.parts).length ? '<dl class="fm-parts">' + arr(v.parts).map((p) => '<div><dt>' + esc(p.sym) + '</dt><dd>' + esc(p.means) + '</dd></div>').join('') + '</dl>' : '') +
+        (arr(v.parts).length ? '<dl class="fm-parts">' + arr(v.parts).map((p) => '<div><dt>' + sym(p.sym) + '</dt><dd>' + md(p.means) + '</dd></div>').join('') + '</dl>' : '') +
         (v.read ? '<p class="v-bottom">' + esc(v.read) + '</p>' : '');
     },
   };

@@ -109,6 +109,8 @@ Vibe Learning 的页面和回答为什么是现在这样。多数是在真实使
 
 没做的：每个问题 Codex 都开新会话，它发给模型的 `prompt_cache_key` 每次不一样，OpenAI 的提示缓存不一定命中；Codex 没有开关能固定它（[openai/codex#35300](https://github.com/openai/codex/issues/35300)），一直用同一个会话又会把之前的问答越堆越长，反而慢，所以没动。加急（OpenAI 的 Fast mode，请求里 `service_tier: "priority"`）快不少但更贵，默认不开，`settings.json` 写 `"fastTier": true` 才开，接口不认就自动关掉。
 
+公式照论文的样子排：文字里的 `$…$`、`$$…$$` 和 formula 图都用 KaTeX 排，`\tag{3}`（formula 的 `tag`）把编号贴在最右边。讲他自己的论文时，看公式要能和论文一一对上，所以符号、编号照论文原样。SVG 排不了公式，图里只写符号的名字，公式放进 formula。AI 在 JSON 里常把 `\\frac` 写成 `\frac`，读出来是换页符、制表符，页面在公式里把它们改回反斜杠。
+
 页面用的开源库（marked、DOMPurify、KaTeX）放在 `vendor/`，从本机服务取，不从 CDN 取：网络连不上 CDN 时页面照样能用。
 
 ## 课程（公开版不带工具）

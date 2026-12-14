@@ -24,6 +24,7 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 
 - **装**：`install.sh` 把这个文件夹放到 `~/.claude/skills/vibe-learning/`（它本身就是一个 Claude Code skill，`SKILL.md` 在根目录），没有合适的 Node 就下载一份放进 `~/.vibe-learning/_node/`，再运行 `setup.mjs`：做 Mac 图标、桌面放快捷方式、打开首页。再运行一次 `install.sh` 就是更新。
 - **打开**：点「Vibe Learning」图标，或者 `node serve.mjs`，两者一样：服务没开就在后台开起来，再在浏览器里打开首页 `http://127.0.0.1:4178/`。服务一直开到关机。在 Claude Code 里打 `/vibe-learning` 也行（照 `SKILL.md` 打开图标）。
+- **带资料开项目**：首页「＋ 文件夹」「＋ 文件」或拖进来。文件夹只记路径进 `sources`（`POST /api/pick-folder` 弹系统窗口选，弹不出就粘贴路径）；文件建好项目后一个个传到 `/<项目>/api/upload`，传完调 `/<项目>/api/prepare`：先把 PDF 转成文字，再开题。开题照 `topic-spec.md` 最后一节先读资料，底稿写成模型和代码的地图，另存 `files/项目地图.md`。
 - **开新项目**：首页写一句话 → `POST /api/new` 建好 `<项目>/topic.json`（带 `preparing`）→ 页面跳到 `/<项目>/?ask=<原话>`，自己开始回答这句话。同时服务在后台（`prepareTopic`）照 `topic-spec.md` 让 AI 起标题、写底稿、找资料、想几个接着问的问题，写回 `topic.json`；页面发现它变了，不刷新就换上新标题。
 - **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`（带上提问框旁边「快 / 深入」的选择），服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）或 Codex（快：medium、搜存好的网页；深入：high、现抓网页）。每个回答的用时记进 `server.log`。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
 - **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `serve.mjs` 的 `CLAUDE_TOOLS`。
@@ -43,6 +44,7 @@ Windows 用 `install.ps1` 安装，在项目目录生成隐藏运行的 PowerShe
 | `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs` |
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
+| `import.mjs` | 导入学习者自己的资料：上传的文件存进 `uploads/`、PDF 在子进程里转成文字放进 `pdf-text/`、弹出系统的选文件夹窗口。也是命令行：`node import.mjs pdf <PDF> <输出.md>` |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |
