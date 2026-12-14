@@ -1,10 +1,28 @@
+> **致谢与声明：本仓库是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Vibe Learning 由原作者 Tasihi89 创作并以 MIT 协议开源，全部核心设计与代码归功于原作者。Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。本 fork 新增的改动（Codex 后端、数据目录可选、配合 [research-lockstep](https://github.com/WangZH18/research-lockstep) 的科研学习功能等）见 [FORK.md](FORK.md)。**
+
 # Vibe Learning
 
 想学什么，写一句话。AI 回答你的时候，会一边讲一边把背后的道理画成一张图：有哪几样东西、它们怎么连、背后是哪条规律。看懂了图，你就能自己往下推。
 
 本地适配版可在 Windows 和 Mac 上运行，使用你自己的 Claude Code 或 Codex。
 
-> 这是 [Tasihi89/vibe-learning](https://github.com/Tasihi89/vibe-learning) 的 fork，Windows 支持移植自 [chimestone/vibe-learning](https://github.com/chimestone/vibe-learning)。出处和改动见 [FORK.md](FORK.md)。
+## 本 fork 新增的功能一览
+
+**导入论文，排好学习路线。** 开题时按论文结构排好 4 到 8 步，问过、复述过的自动打勾；公式标注原文页码，回答末尾给出「接着可以问」。
+
+![学习路线与公式讲解](docs/images/learning-route.png)
+
+**原文和代码就在旁边。** 右侧栏直接看论文 PDF，也能看项目里的代码和笔记。
+
+| 论文原文 | 代码文件 |
+| --- | --- |
+| ![论文 PDF 侧栏](docs/images/paper-sidebar.png) | ![代码侧栏](docs/images/code-sidebar.png) |
+
+**快 / 深入两档，Claude Code 和 Codex 都能用。** 追问用「快」，难的推导用「深入」。
+
+![快与深入](docs/images/fast-deep.png)
+
+> 示例内容是一篇已公开发表的论文。
 
 ## Windows 本地版
 
