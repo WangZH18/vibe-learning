@@ -80,29 +80,33 @@ To see where an answer's time goes: `server.log` has one "回答用时" (answer 
 
 ## What it does
 
-- **Every answer comes with a picture the AI draws itself.** The picture uses the real names (the terms), each followed by a plain-language line. When the topic has an order to it, the picture turns page by page: each page shows one change, with the sentence explaining it drawn right next to it, like a teacher drawing on a whiteboard while talking. When the picture is tall, the "Next" button sticks to the bottom of the window, and the left/right arrow keys also turn pages.
-- **Select what you didn't get and ask about it.** The follow-up hangs next to the answer as a note; a note can open into a full page where you can select and ask again.
-- **Remembers how you got here.** A table of contents on the left and a map on top; important pages can be color-marked.
-- **Retell**: to check whether you really understood, explain it in your own words. The AI draws what you described, compares it with the correct picture, and fixes what you got wrong. The corrected picture can be saved to "Mental models" on the home page.
-- **Explains your own papers and projects** (new in this fork). Drag in a paper PDF or notes, or pick a project folder (read only). The AI first reads the material, writes a "project map" (model, algorithm, which code matches which formula), and lays out a 4 to 8 step learning route following the paper's structure; steps you have asked about or retold get checked off. Formulas are typeset like the paper, with the original page number.
-- **The paper and code sit right beside you** (new in this fork). "Paper / Files / Route" in the top bar opens a side panel: read the PDF, browse the project folder, view code and notes.
-- **Fast and Deep modes** (new in this fork, Codex only). Use Fast for follow-ups and Deep for hard derivations. With Claude Code every answer runs as Deep.
-- **Walking away doesn't cut it off.** Go back to the home page or close the tab and the AI still finishes the answer; it shows up when you come back. Only "Stop" stops it.
-- **Deleted things can be recovered.** Deleted projects and notes go to the "Trash" at the bottom of the home page, where you can restore or permanently delete them; anything in there for more than 30 days is deleted for good automatically.
+**Every answer comes with a picture the AI draws itself.** The picture uses the real names (the terms), each followed by a plain-language line. When the topic has an order to it, the picture turns page by page: each page shows one change, with the sentence explaining it drawn right next to it, like a teacher drawing on a whiteboard while talking. When the picture is tall, the "Next" button sticks to the bottom of the window, and the left/right arrow keys also turn pages.
 
 ![A step-by-step picture: each page shows one change, with its explanation beside it](docs/images/step.png)
 
 ![At the last page, the whole picture comes together](docs/images/answer.png)
 
+**Explains your own papers and projects** (new in this fork). Drag in a paper PDF or notes, or pick a project folder (read only). The AI first reads the material, writes a "project map" (model, algorithm, which code matches which formula), and lays out a 4 to 8 step learning route following the paper's structure; steps you have asked about or retold get checked off. Formulas are typeset like the paper, with the original page number.
+
 ![Learning route and formula explanation](docs/images/learning-route.png)
 
-*Paper and code files in the side panel*
+**The paper and code sit right beside you** (new in this fork). "Paper / Files / Route" in the top bar opens a side panel: read the PDF, browse the project folder, view code and notes.
 
 ![Paper PDF side panel](docs/images/paper-sidebar.png)
 
 ![Code side panel](docs/images/code-sidebar.png)
 
+**Fast and Deep modes** (new in this fork, Codex only). Use Fast for follow-ups and Deep for hard derivations. With Claude Code every answer runs as Deep.
+
 ![Fast and Deep](docs/images/fast-deep.png)
+
+**Also:**
+
+- **Select what you didn't get and ask about it.** The follow-up hangs next to the answer as a note; a note can open into a full page where you can select and ask again.
+- **Remembers how you got here.** A table of contents on the left and a map on top; important pages can be color-marked.
+- **Retell**: to check whether you really understood, explain it in your own words. The AI draws what you described, compares it with the correct picture, and fixes what you got wrong. The corrected picture can be saved to "Mental models" on the home page.
+- **Walking away doesn't cut it off.** Go back to the home page or close the tab and the AI still finishes the answer; it shows up when you come back. Only "Stop" stops it.
+- **Deleted things can be recovered.** Deleted projects and notes go to the "Trash" at the bottom of the home page, where you can restore or permanently delete them; anything in there for more than 30 days is deleted for good automatically.
 
 > The example content in the screenshots is a published paper.
 
