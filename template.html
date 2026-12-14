@@ -750,6 +750,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     network: '连不上 AI。先看看终端里的 Claude Code 或 Codex 能不能用；上网要开代理的话，打开代理再问一次。',
     bad_model: '数据目录 settings.json 里写的模型名用不了。删掉 model 这一项再问。',
     upstream_error: '连接中断了。再问一次试试。',
+    busy: '这个项目还有一个问题在回答，等它答完。',
   };
 
   const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1302,16 +1303,26 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     question = String(question || '').trim();
     if (!question || !ready()) return;
     const draft = S.draft && S.draft.t === t ? S.draft : null;
-    const p = { route: Number.isInteger(opt.route) ? opt.route : undefined, q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, text: '', status: '', started: Date.now(), ctl: new AbortController() };
+    const p = { id: newId(), at: now(), route: Number.isInteger(opt.route) ? opt.route : undefined, q: question, t, anchor: draft ? draft.anchor : null, retell: draft && !pageQAs(t).length ? draft.retell || null : null, card: !!opt.card, near: !t && !opt.card ? nearLesson() : null, text: '', status: '', started: Date.now(), ctl: new AbortController() };
     S.pending = p;
     if (p.card) { delete S.inputs[t]; S.active = t; } else { $('ask-input').value = ''; autosize(); }
     renderStream(!p.card && !p.near);
     // 课程里在某一块旁边问的：回答接在那一块后面，滚过去看它
     if (p.near) { const el = $('pending'); if (el) el.closest('.qa').scrollIntoView({ block: 'start' }); }
+    // 带上这一问的记录：服务把它当成一件事跑完，切到首页、关掉页面也不停，回来接着看（见 serve.mjs 的 JOBS）
+    const job = { qa: qaOf(p), card: p.card };
+    await follow(p, (o) => S.sample([{ role: 'user', content: buildPrompt(question, t, p.card, p.near) }], Object.assign(o, { job })));
+  }
+  // 问答记录里除了回答本身的部分
+  const qaOf = (p) => ({ id: p.id, at: p.at, q: p.q, route: p.route, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined });
+  // 一边收一边画，收完排成问答存好。start 发问题（或接上服务里还在答的那一问）
+  async function follow(p, start) {
+    const question = p.q;
+    const t = p.t;
     renderComposer();
     const tick = setInterval(renderPendingStatus, 1000);
     try {
-      const r = await S.sample([{ role: 'user', content: buildPrompt(question, t, p.card, p.near) }], {
+      const r = await start({
         signal: p.ctl.signal,
         speed: S.speed,
         onText: ({ text }) => {
@@ -1330,6 +1341,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     } catch (e) {
       const code = (e && e.code) || 'upstream_error';
       const blocks = toBlocks(parseObjects((e && e.text) || p.text), '');
+      // 接上的那一问在这期间刚好答完：重新问一次服务，照答完的排
+      if (p.resumed && !blocks.length && code === 'upstream_error') { S.pending = null; renderStream(); if (p.resumed === 1) resumeJobs(2); return; }
       if (blocks.length && code !== 'cancelled') await settle(p, blocks, true);
       else {
         S.pending = null;
@@ -1346,7 +1359,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   }
   async function settle(p, blocks, interrupted) {
     S.pending = null;
-    const qa = { id: newId(), at: now(), q: p.q, route: p.route, thread: p.t || undefined, near: p.near || undefined, anchor: p.anchor || undefined, retell: p.retell || undefined, blocks, interrupted: interrupted || undefined };
+    const qa = Object.assign(qaOf(p), { blocks, interrupted: interrupted || undefined });
     for (const k of Object.keys(S.stepAt)) if (k.startsWith('pending:')) { S.stepAt[qa.id + ':' + k.slice(8)] = S.stepAt[k]; delete S.stepAt[k]; }
     S.qas.push(qa);
     if (S.draft && S.draft.t === p.t) S.draft = null;
@@ -2403,7 +2416,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ask($('ask-input').value); }
   });
   $('ask-input').addEventListener('input', autosize);
-  $('btn-stop').addEventListener('click', () => { if (S.pending) S.pending.ctl.abort(); });
+  // 停止：服务那边也停掉（页面走开不会停，只有点这里才停）
+  $('btn-stop').addEventListener('click', () => { const p = S.pending; if (!p) return; if (S.stop) S.stop(p.id); p.ctl.abort(); });
   $('btn-speed').addEventListener('click', (e) => {
     const b = e.target.closest('[data-speed]');
     if (!b) return;
@@ -2441,6 +2455,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
   if (window.__VL_SRC) loadRoots();
   connectLocal().then((svc) => {
     S.sample = svc ? svc.sample : null;
+    S.svc = svc;
+    S.stop = svc ? svc.stop : null;
     S.db = svc ? svc.db : null;
     S.files = svc ? svc.files : null;
     if (svc) {
@@ -2449,7 +2465,7 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
         if (S.pending) return;
         S.qas = s.docs.map((d) => d.data()).filter((q) => q && q.id);
         if (S.draft && S.draft.retell && pageQAs(S.draft.t).length) S.draft = null;
-        if (first) { first = false; show({ qa: hashParam('q') || undefined, fig: hashParam('i') || undefined }); askFromHome(); } else renderStream();
+        if (first) { first = false; show({ qa: hashParam('q') || undefined, fig: hashParam('i') || undefined }); resumeJobs().then(askFromHome); } else renderStream();
       });
       // 侧栏：上次开着就接着开（窄窗口不自动开，免得一进来就被盖住）
       loadRoots().then(() => {
@@ -2519,14 +2535,19 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
     // 问 Claude：服务转给本机的 claude -p，一行一行流回来
     async function sample(turns, opts) {
       opts = opts || {};
+      return stream(() => fetch('api/ask', Object.assign(body('POST', { turns, speed: opts.speed, job: opts.job }), { signal: opts.signal })), opts);
+    }
+    // 接上服务里还在答的那一问：先收到现在为止的字，再接着收
+    function attach(id, opts) {
+      return stream(() => fetch('api/job-stream?id=' + q(id), { cache: 'no-store', signal: opts.signal }), opts);
+    }
+    async function stream(open, opts) {
       const aborted = () => !!(opts.signal && opts.signal.aborted);
       let text = '';
       let end = null;
       let r;
-      try {
-        r = await fetch('api/ask', Object.assign(body('POST', { turns, speed: opts.speed }), { signal: opts.signal }));
-      } catch { throw fail(aborted() ? 'cancelled' : 'service_down', { text }); }
-      if (!r.ok || !r.body) throw fail('upstream_error', { text });
+      try { r = await open(); } catch { throw fail(aborted() ? 'cancelled' : 'service_down', { text }); }
+      if (!r.ok || !r.body) throw fail(r.status === 409 ? 'busy' : 'upstream_error', { text });
       const reader = r.body.getReader();
       const dec = new TextDecoder();
       let buf = '';
@@ -2555,10 +2576,38 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       if (end.error) throw fail(end.error, { text: end.text || text, message: end.message });
       return { text: end.text || text };
     }
-    return { db, sample, files };
+    const jobs = {
+      state: () => call('api/job'),
+      drop: (id) => call('api/job?id=' + q(id), { method: 'DELETE' }).catch(() => null),
+    };
+    const stop = (id) => fetch('api/stop?id=' + q(id), body('POST', {})).catch(() => null);
+    return { db, sample, attach, jobs, stop, files };
   }
   // Claude Code 重新生成了学习页：手上没事就直接刷新，有没发出去的字就先提醒
   // 首页上写的那句话带在地址里（?ask=）：项目还是空的，就直接问它
+  // 打开页面时：上次走开时还在答的，接上接着看；走开时答完了的，排成问答存好
+  async function resumeJobs(round) {
+    if (!S.svc || S.pending) return;
+    let st;
+    try { st = await S.svc.jobs.state(); } catch { return; }
+    const have = new Set(S.qas.map((x) => x.id));
+    for (const j of arr(st.pending)) {
+      const qa = j.qa || {};
+      if (!str(qa.id) || have.has(qa.id)) continue;
+      const blocks = toBlocks(parseObjects(j.text || ''), '');
+      if (!blocks.length) { S.svc.jobs.drop(qa.id); continue; }
+      await settle(pendingOf(qa, j.card), blocks, !!j.error);
+    }
+    if (st.running && st.running.qa && !S.pending) {
+      const p = pendingOf(st.running.qa, st.running.card);
+      p.started = Date.parse(st.running.startedAt) || Date.now();
+      p.resumed = round || 1;
+      S.pending = p;
+      renderStream();
+      follow(p, (o) => S.svc.attach(p.id, o));
+    }
+  }
+  const pendingOf = (qa, card) => ({ id: qa.id, at: qa.at || now(), q: String(qa.q || ''), route: qa.route, t: qa.thread || '', anchor: qa.anchor || null, retell: qa.retell || null, card: !!card, near: qa.near || null, text: '', status: '', started: Date.now(), ctl: new AbortController() });
   function askFromHome() {
     const q = new URLSearchParams(location.search).get('ask');
     if (!q) return;

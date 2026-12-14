@@ -299,6 +299,8 @@ async function handle(req, res) {
       const body = await readBody(req, res);
       if (body === undefined) return;
       writeJson(f, body);
+      // 在服务里答完的一问，页面排好存成问答了：答的过程不用留了
+      if (path.basename(path.dirname(f)) === 'qa') dropPending(dir, path.basename(f, '.json'));
       return json(res, 200, { ok: true });
     }
     case 'DELETE doc': {
@@ -329,6 +331,18 @@ async function handle(req, res) {
     }
     case 'POST ask':
       return ask(req, res, dir);
+    case 'GET job':
+      return json(res, 200, jobState(dir));
+    case 'GET job-stream':
+      return followJob(res, dir, String(p.get('id') ?? ''));
+    case 'POST stop':
+      return stopJob(res, dir, String(p.get('id') ?? ''));
+    // 答完的这一问页面没排出东西（什么字都没收到）：不要了
+    case 'DELETE job': {
+      const id = String(p.get('id') ?? '');
+      if (ID.test(id) && JOBS.get(dir)?.id !== id) dropPending(dir, id);
+      return json(res, 200, { ok: true });
+    }
     // 新建项目时带的文件：一个一个传上来，存进 uploads/
     case 'POST upload': {
       const r = await saveUpload(req, dir, p.get('name'));
@@ -682,34 +696,114 @@ function rev(dir) {
 }
 
 // ---------- 提问：交给本机的 AI，一行一行流回页面 ----------
+// 页面带上这一问的记录（job.qa：id、at、q、thread……），这一问就在服务里跑完，页面走开也不停：
+// 切到首页、关掉页面，AI 接着答。答的过程和答完的全文存在 <项目>/data/pending/<id>.json，
+// 页面回来时：还在答，就用 api/job-stream 接上（先给到现在为止的字，再接着流）；答完了，页面照常排成问答存好，存好后服务删掉它。
+// 只有点「停止」（api/stop）才真停。没带 job 的（bench.mjs、e2e.mjs、老页面）照旧：连接断了就停
+const JOBS = new Map(); // 项目文件夹 -> 正在答的这一问
+const pendingFile = (dir, id) => path.join(dir, 'data', 'pending', id + '.json');
+function savePending(dir, job, extra) {
+  // 项目被删了（挪进了回收站）就不写，免得在原处又建出一个空项目
+  if (!fs.existsSync(path.join(dir, 'topic.json'))) return;
+  try { writeJson(pendingFile(dir, job.id), { qa: job.qa, card: job.card || undefined, text: job.text, startedAt: job.startedAt, ...extra }); } catch { /* 下次再写 */ }
+}
+function dropPending(dir, id) {
+  try { fs.rmSync(pendingFile(dir, id), { force: true }); } catch { /* 没有就算了 */ }
+}
+function jobOf(body) {
+  const qa = body?.job?.qa;
+  if (!qa || typeof qa !== 'object' || !ID.test(String(qa.id ?? '')) || typeof qa.q !== 'string') return null;
+  return { id: qa.id, qa, card: body.job.card === true, text: '', status: '', startedAt: new Date().toISOString(), listeners: new Set() };
+}
+
 async function ask(req, res, dir) {
   const body = await readBody(req, res);
   if (body === undefined) return;
   const turns = Array.isArray(body?.turns) ? body.turns.filter((t) => t && typeof t.content === 'string') : [];
   if (!turns.length) return json(res, 400, { error: 'turns' });
+  const job = jobOf(body);
+  if (job && JOBS.has(dir)) return json(res, 409, { error: 'busy', id: JOBS.get(dir).id });
   const useTools = body.tools !== false;
   if (useTools) fs.mkdirSync(path.join(dir, 'files'), { recursive: true });
 
   res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
-  const send = (o) => { if (!res.destroyed && !res.writableEnded) res.write(JSON.stringify(o) + '\n'); };
+  const listeners = job ? job.listeners.add(res) : new Set([res]);
+  const send = (o) => { const line = JSON.stringify(o) + '\n'; for (const r of listeners) if (!r.destroyed && !r.writableEnded) r.write(line); };
   // 快 / 深入：提问框旁边的开关（只对 Codex 起作用，见 CODEX_SPEEDS）
   const speed = body.speed === 'deep' || body.speed === 'fast' ? body.speed : undefined;
+  let saved = Date.now();
   const run = runAgent({
     prompt: flatten(turns),
     cwd: dir,
     tools: useTools ? 'learn' : 'none',
     speed,
-    onDelta: (d) => send({ delta: d }),
+    onDelta: (d) => {
+      if (job) {
+        job.text += d;
+        job.status = '';
+        // 答的过程隔几秒存一次：服务被关掉、电脑重启，回来还看得到答到哪了
+        if (Date.now() - saved > 3000) { saved = Date.now(); savePending(dir, job, { running: true }); }
+      }
+      send({ delta: d });
+    },
     // 它去查资料了：告诉页面在查什么；之前说的话作废，回答以查完之后的为准
-    onStatus: (s) => send({ status: s, reset: true }),
+    onStatus: (s) => { if (job) { job.text = ''; job.status = s; } send({ status: s, reset: true }); },
   });
-  // 学习者点了「停止」或关了页面
-  res.on('close', () => run.kill());
+  if (job) {
+    job.run = run;
+    JOBS.set(dir, job);
+    savePending(dir, job, { running: true });
+    res.on('close', () => listeners.delete(res));
+  } else res.on('close', () => run.kill()); // 学习者点了「停止」或关了页面
   const r = await run.done;
   const stats = statsLine(r, path.basename(dir));
   if (stats) console.log(new Date().toISOString(), stats.line);
-  if (res.destroyed || res.writableEnded) return;
-  res.end(JSON.stringify(r.error ? { error: r.error, message: r.message, text: r.text, stats: stats?.data } : { done: true, text: r.text, model: r.model, stats: stats?.data }) + '\n');
+  const end = JSON.stringify(r.error ? { error: r.error, message: r.message, text: r.text, stats: stats?.data } : { done: true, text: r.text, model: r.model, stats: stats?.data }) + '\n';
+  if (job) {
+    JOBS.delete(dir);
+    if (r.text) job.text = r.text;
+    // 学习者自己点了停止：页面那边已经处理好了，不留；别的（答完、出错、服务被关）先存下，页面存好问答再删
+    if (job.stopped) dropPending(dir, job.id);
+    else savePending(dir, job, { done: true, error: r.error || undefined, message: r.error ? r.message : undefined });
+  }
+  for (const l of listeners) if (!l.destroyed && !l.writableEnded) l.end(end);
+}
+
+// 页面回来时问：这个项目有没有正在答的、有没有答完还没排成问答的
+function jobState(dir) {
+  const job = JOBS.get(dir);
+  const pending = [];
+  const pd = path.join(dir, 'data', 'pending');
+  let names = [];
+  try { names = fs.readdirSync(pd).filter((n) => n.endsWith('.json')); } catch { /* 没有 */ }
+  for (const n of names) {
+    const id = n.slice(0, -5);
+    if (job?.id === id) continue;
+    // 已经存成问答了（页面存好时服务没来得及删）：删掉
+    if (fs.existsSync(path.join(dir, 'data', 'qa', n))) { dropPending(dir, id); continue; }
+    const pj = readJson(path.join(pd, n));
+    if (!pj?.qa) continue;
+    // 写着「还在答」、服务里却没有它：服务中途被关了，答到哪算哪
+    pending.push({ qa: pj.qa, card: pj.card, text: pj.text ?? '', error: pj.running ? 'interrupted' : pj.error });
+  }
+  return { running: job ? { qa: job.qa, card: job.card, startedAt: job.startedAt } : null, pending };
+}
+
+// 接上还在答的那一问：先给到现在为止的字，再接着流，最后一行和 api/ask 一样
+function followJob(res, dir, id) {
+  const job = JOBS.get(dir);
+  if (!job || job.id !== id) return json(res, 404, { error: 'not_running' });
+  res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
+  if (job.status) res.write(JSON.stringify({ status: job.status, reset: true }) + '\n');
+  if (job.text) res.write(JSON.stringify({ delta: job.text }) + '\n');
+  job.listeners.add(res);
+  res.on('close', () => job.listeners.delete(res));
+}
+
+function stopJob(res, dir, id) {
+  const job = JOBS.get(dir);
+  if (job && job.id === id) { job.stopped = true; job.run.kill(); }
+  return json(res, 200, { ok: true });
 }
 
 // 一个回答花的时间都去哪了：记进 server.log，一行一个回答。秒数都从收到问题算起
