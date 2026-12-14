@@ -586,9 +586,11 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .katex-display > .katex > .katex-html > .tag { padding-left: 1.5em; }
 .fm-parts dd p { margin: 0; }
 /* 符号一列：所有行共用一列，宽度跟最宽的符号走（最多占四成），符号再长就在自己的格子里横向滚动，不压到右边的解释 */
-.fm-parts { margin: 0; display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); gap: 6px 12px; align-items: baseline; font-size: 14px; }
+.fm-parts { margin: 0; display: grid; grid-template-columns: max-content minmax(10em, 1fr); gap: 6px 12px; align-items: baseline; font-size: 14px; }
 .fm-parts div { display: contents; }
-.fm-parts dt { text-align: right; font-family: var(--f-mono); min-width: 2em; overflow-x: auto; overflow-y: hidden; }
+.fm-parts dt { text-align: right; font-family: var(--f-mono); min-width: 2em; }
+/* 窄屏：符号单独一行，解释在下面，不出滚动条 */
+@media (max-width: 560px) { .fm-parts { grid-template-columns: minmax(0, 1fr); gap: 2px; } .fm-parts dt { text-align: left; } .fm-parts dd { margin-bottom: 6px; } }
 .fm-parts dd { margin: 0; color: var(--ink-2); }
 
 /* ---------- 课程：一集一页。预习、学、复习三段，每一块是一个白框；时间能点，点了视频跳过去 ---------- */
