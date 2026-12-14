@@ -58,7 +58,7 @@ const fixture = {
     { t: 'text', md: '覆盖成本 $c_j$，代码 `echo $PATH`，5 $ 和 10 $ 不是公式，$\theta$ 也要排好。\n\n$$\\min \\sum_{j} c_j x_j \\tag{1}$$' },
     // 中文里的加粗：结尾的 ** 前面是全角括号、后面紧跟着字，按标准 Markdown 不算加粗，页面上会露出 **
     { t: 'text', md: '这就是论文提出**嵌套模型（Nested Model）**的出发点，**「引号」**也是，`a**b**c` 是代码，2**3 不是加粗。' },
-    { t: 'view', kind: 'formula', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }], read: '每一样至少盖住一次。' },
+    { t: 'view', kind: 'formula', tex: '\\sum_{j} a_{ij} x_j \\ge 1', tag: '2', parts: [{ sym: 'a_{ij}', means: '列 $j$ 盖不盖住 $i$' }, { sym: '\\sum_{j \\in E^1} a^1_{ij} x^1_j', means: '数一数，有多少次选中的执勤包含航段 i' }, { sym: '\\ge 1', means: '至少一次' }], read: '每一样至少盖住一次。' },
     { t: 'saved', path: 'files/样例.md', note: '说明' },
     // 一步步的图、截图、折叠块（课程里用的）
     { t: 'view', kind: 'steps', title: '一步步', alt: '两步', steps: [{ svg: '<svg viewBox="0 0 720 120"><rect x="20" y="20" width="200" height="80" rx="10" style="fill:var(--accent-soft)"/><text x="120" y="66" text-anchor="middle">第一步</text></svg>', md: '第一步的说明' }, { svg: '<svg viewBox="0 0 720 120"><rect x="260" y="20" width="200" height="80" rx="10" style="fill:var(--marker)"/><text x="360" y="66" text-anchor="middle">第二步</text></svg>', md: '第二步的说明，长一点，看看会不会撑出框。' }] },
@@ -176,6 +176,13 @@ const runner = `<script>
       for (const tag of document.querySelectorAll('#stream .katex-display .tag')) {
         const d = tag.closest('.katex-display').getBoundingClientRect();
         if (Math.abs(d.right - tag.getBoundingClientRect().right) > 2 || d.width < tag.closest('.md, .fm').getBoundingClientRect().width - 2) out.push({ where, kind: '公式编号没贴着右边', detail: text(tag) });
+      }
+      // 公式下面的符号解释：长符号不压到解释上，各行的符号右边对齐
+      for (const dl of document.querySelectorAll('#stream .fm-parts')) {
+        const dts = [...dl.querySelectorAll('dt')];
+        const rights = dts.map((dt) => Math.round(dt.getBoundingClientRect().right));
+        if (dts.some((dt) => dt.getBoundingClientRect().right > dt.nextElementSibling.getBoundingClientRect().left + 1)) out.push({ where, kind: '公式的符号压到了解释上', detail: text(dl) });
+        else if (Math.max(...rights) - Math.min(...rights) > 1) out.push({ where, kind: '公式的符号没对齐', detail: text(dl) });
       }
       const b = [...document.querySelectorAll('#stream .a-text')].find((el) => el.textContent.includes('论文提出'));
       if (!b || b.querySelectorAll('strong').length !== 2 || b.textContent.replace(/a\\*\\*b\\*\\*c|2\\*\\*3/g, '').includes('**') || !(b.querySelector('code')?.textContent || '').includes('a**b**c')) out.push({ where, kind: '中文里的加粗没排出来，露出了 **', detail: b ? text(b) : '' });
