@@ -9,10 +9,12 @@
 //   1. 程序文件夹是 git 克隆的（有 .git，电脑上有 git）：git pull
 //   2. 命令里给了 ZIP 或文件夹：用它
 //   3. 直接下载 GitHub 上的 ZIP（仓库公开时能成）
-//   4. 下载文件夹里十分钟内下好的 vibe-learning*.zip；没有就用浏览器打开下载地址（仓库私有时，浏览器里登录着
-//      GitHub 就能下），等它下好
+//   4. 用浏览器打开下载地址（仓库私有时，浏览器里登录着 GitHub 就能下），等新的 ZIP 出现在「下载」文件夹里；
+//      读完就删掉它，不攒一堆。以前下好的 ZIP 不用（可能是旧版），要用就写在命令里
+// 先跟现在的文件比：一个都没变就说「已经是最新版」，什么都不动（不关服务、不重做入口）。
 // 学习记录、data-home.txt、启动入口、local/、work/ 都不动。上一版有、新版删掉了的文件，照 .vl-files 删掉。
-// 装好后重新运行 setup.mjs（重做启动入口、重新登记 skill），服务原来开着就重启。
+// 换了文件就重新运行 setup.mjs（重做启动入口、重新登记 skill），服务原来开着就重启（不弹新网页）。
+// 子进程的输出收起来，只在出错时给他看。
 //
 // 测试用的环境变量：VIBE_LEARNING_REPO（owner/name）、VIBE_LEARNING_DOWNLOADS（下载文件夹）、
 // VIBE_LEARNING_NO_DOWNLOAD（不直接下载）、VIBE_LEARNING_NO_SETUP（不运行 setup.mjs）、VIBE_LEARNING_WAIT（等浏览器下载的秒数）
@@ -98,26 +100,28 @@ export function looksLikeVibeLearning(files) {
 }
 
 // ---------- 装进程序文件夹 ----------
-// 返回 { written, removed }
-export function applyFiles(appDir, files, version = '') {
+// 先算要动哪些文件：{ names: 新版全部文件, write: 要写的, remove: 要删的 }
+export function planChanges(appDir, files) {
   if (!looksLikeVibeLearning(files)) throw new Error('这不是 Vibe Learning 的程序（里面没有 serve.mjs、SKILL.md、update.mjs）');
   const names = [...files.keys()].filter((n) => !KEEP.test(n)).sort();
-  let written = 0;
-  for (const rel of names) {
-    const dest = path.join(appDir, ...rel.split('/'));
-    const data = files.get(rel);
-    let old = null;
-    try { old = fs.readFileSync(dest); } catch { /* 新文件 */ }
-    if (old && old.equals(data)) continue;
-    fs.mkdirSync(path.dirname(dest), { recursive: true });
-    fs.writeFileSync(dest, data);
-    written++;
-  }
+  const write = names.filter((rel) => {
+    try { return !fs.readFileSync(path.join(appDir, ...rel.split('/'))).equals(files.get(rel)); } catch { return true; }
+  });
   // 上一版装的、新版没有了的文件：删掉（只删 .vl-files 里记着的，别的不认识的不碰）
   const keep = new Set(names);
+  const remove = readManifest(appDir).filter((rel) => !keep.has(rel) && !KEEP.test(rel) && safeRel(rel) && fs.existsSync(path.join(appDir, ...rel.split('/'))));
+  return { names, write, remove };
+}
+
+// 返回 { written, removed }
+export function applyFiles(appDir, files, version = '', plan = planChanges(appDir, files)) {
+  for (const rel of plan.write) {
+    const dest = path.join(appDir, ...rel.split('/'));
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    fs.writeFileSync(dest, files.get(rel));
+  }
   let removed = 0;
-  for (const rel of readManifest(appDir)) {
-    if (keep.has(rel) || KEEP.test(rel) || !safeRel(rel)) continue;
+  for (const rel of plan.remove) {
     const dest = path.join(appDir, ...rel.split('/'));
     try { fs.rmSync(dest); removed++; } catch { continue; }
     // 删空了的文件夹也删掉
@@ -125,9 +129,15 @@ export function applyFiles(appDir, files, version = '') {
       try { fs.rmdirSync(d); } catch { break; }
     }
   }
+  writeRecord(appDir, plan.names, version);
+  return { written: plan.write.length, removed };
+}
+
+function writeRecord(appDir, names, version) {
   fs.writeFileSync(path.join(appDir, MANIFEST), names.join('\n') + '\n');
+  // 不知道版本（用的是解压好的文件夹）就不留旧的版本号，免得下次以为是旧版
   if (version) fs.writeFileSync(path.join(appDir, VERSION_FILE), version + '\n');
-  return { written, removed };
+  else fs.rmSync(path.join(appDir, VERSION_FILE), { force: true });
 }
 
 function readManifest(appDir) {
@@ -208,8 +218,10 @@ async function waitForZip(dirs, since, seconds) {
 }
 
 // ---------- 服务、启动入口 ----------
+// 跑一个 Node 子进程，不把它的输出直接打出来；出错时才给他看
 function runNode(args, env) {
-  return spawnSync(process.execPath, args, { cwd: HERE, env, stdio: 'inherit', windowsHide: true }).status;
+  const r = spawnSync(process.execPath, args, { cwd: HERE, env, encoding: 'utf8', windowsHide: true });
+  return { ok: r.status === 0, out: ((r.stdout || '') + (r.stderr || '')).trim() };
 }
 
 async function serviceRunning() {
@@ -229,81 +241,92 @@ export function launcherEnv(appDir) {
   return env;
 }
 
+// ---------- 显示 ----------
+const short = (v) => (v ? v.slice(0, 7) : '');
+const ok = (msg) => console.log('  ✓ ' + msg);
+const info = (msg) => console.log('  · ' + msg);
+const indent = (text) => text.split(/\r?\n/).map((l) => '      ' + l).join('\n');
+class Fail extends Error {}
+
 // ---------- 主流程 ----------
 async function main(args) {
   const force = args.includes('--force');
   const given = args.find((a) => !a.startsWith('--'));
   const appDir = HERE;
   const before = installedVersion(appDir);
-  let version = '';
-  let from = '';
+  console.log('\n更新 Vibe Learning\n');
 
+  // 1. 拿到新版
+  let version = '';
+  let zip = null;
+  let downloaded = '';
   if (!given && fs.existsSync(path.join(appDir, '.git')) && hasGit()) {
-    console.log('程序文件夹是 git 克隆的，用 git 拉最新版……');
-    const r = spawnSync('git', ['-C', appDir, 'pull', '--ff-only'], { stdio: 'inherit', windowsHide: true });
-    if (r.status !== 0) throw new Error('git pull 没成功：程序文件夹里的文件可能改过。用 git 自己合并一下，或者把它挪走再装。');
+    const r = spawnSync('git', ['-C', appDir, 'pull', '--ff-only'], { encoding: 'utf8', windowsHide: true });
+    if (r.status !== 0) throw new Fail('git pull 没成功：程序文件夹里的文件可能改过。用 git 自己合并一下，或者把它挪走再装。\n' + indent(((r.stdout || '') + (r.stderr || '')).trim()));
     version = execFileSync('git', ['-C', appDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-    from = 'git';
+    if (version === before && !force) return done(`已经是最新版（${short(version)}），什么都没动。`);
+    ok('用 git 拉好了新版');
   } else {
-    let zip = null;
     if (given) {
       const p = path.resolve(given.replace(/^"|"$/g, ''));
-      if (!fs.existsSync(p)) throw new Error('找不到：' + p);
+      if (!fs.existsSync(p)) throw new Fail('找不到：' + p);
       zip = fs.statSync(p).isDirectory() ? readFolder(p) : readZip(fs.readFileSync(p));
-      from = p;
-    }
-    if (!zip) {
-      console.log('先试试直接从 GitHub 下载……');
+      ok('用你给的：' + p);
+    } else {
       zip = await tryDownload();
-      if (zip) from = zipUrl();
-    }
-    if (!zip) {
-      const dirs = downloadsDirs();
-      const recent = newestZip(dirs, Date.now() - 10 * 60 * 1000);
-      if (recent) {
-        zip = readZip(fs.readFileSync(recent.file));
-        from = recent.file;
-      } else {
-        if (!dirs.length) throw new Error('找不到「下载」文件夹。自己下载 ' + zipUrl() + '，再运行：node update.mjs <下好的 ZIP>');
+      if (zip) ok('从 GitHub 下载好了新版');
+      else {
+        const dirs = downloadsDirs();
+        if (!dirs.length) throw new Fail('找不到「下载」文件夹。自己下载 ' + zipUrl() + '，再运行：node update.mjs <下好的 ZIP>');
         const since = Date.now();
         openInBrowser(zipUrl());
         const wait = Number(process.env.VIBE_LEARNING_WAIT) || 600;
-        console.log(`仓库是私有的，用浏览器下载：已经打开 ${zipUrl()}\n浏览器里登录着 GitHub 就会直接下载（没登录先登录）。下好以后这里会自己接着装，最多等 ${Math.max(1, Math.round(wait / 60))} 分钟……`);
+        info(`在浏览器里下载新版（仓库是私有的，浏览器里要登录着 GitHub）。下好会自己接着装，最多等 ${Math.max(1, Math.round(wait / 60))} 分钟……`);
         const got = await waitForZip(dirs, since, wait);
-        if (!got) throw new Error('没等到下载好的 ZIP。下好以后运行：node update.mjs <下好的 ZIP>');
+        if (!got) throw new Fail('没等到下载好的 ZIP。下好以后运行：node update.mjs <下好的 ZIP>');
         zip = got.zip;
-        from = got.file;
+        downloaded = got.file;
+        ok('下载好了');
       }
     }
-    if (!looksLikeVibeLearning(zip.files)) throw new Error(from + ' 不是 Vibe Learning 的新版（里面没有 serve.mjs、SKILL.md、update.mjs）');
+    if (!looksLikeVibeLearning(zip.files)) throw new Fail('这不是 Vibe Learning 的新版（里面没有 serve.mjs、SKILL.md、update.mjs）');
     version = zip.comment;
-    if (version && version === before && !force) {
-      console.log(`已经是最新版了（${version.slice(0, 7)}）。想重装一遍：node update.mjs --force`);
-      return;
-    }
-    const running = await serviceRunning();
-    if (running) runNode([path.join(appDir, 'serve.mjs'), 'stop'], process.env);
-    const r = applyFiles(appDir, zip.files, version);
-    console.log(`从 ${from} 装好了：改了 ${r.written} 个文件` + (r.removed ? `，删了 ${r.removed} 个新版不要的` : '') + '。');
-    finish(appDir, running);
-    if (version) console.log(`版本：${before ? before.slice(0, 7) + ' → ' : ''}${version.slice(0, 7)}`);
-    return;
   }
+
+  // 2. 跟现在的比一比：一样就什么都不动
+  const plan = zip ? planChanges(appDir, zip.files) : null;
+  if (downloaded) try { fs.rmSync(downloaded); } catch { /* 留着也没关系 */ }
+  if (plan && !plan.write.length && !plan.remove.length && !force) {
+    writeRecord(appDir, plan.names, version);
+    return done(`已经是最新版${version ? `（${short(version)}）` : ''}，什么都没动。`);
+  }
+
+  // 3. 换文件：服务开着就先关掉，换完再开（不弹新网页）
   const running = await serviceRunning();
   if (running) runNode([path.join(appDir, 'serve.mjs'), 'stop'], process.env);
-  finish(appDir, running);
-  console.log(`版本：${before && before !== version ? before.slice(0, 7) + ' → ' : ''}${version.slice(0, 7)}`);
-  if (version) fs.writeFileSync(path.join(appDir, VERSION_FILE), version + '\n');
-}
+  if (plan) {
+    const r = applyFiles(appDir, zip.files, version, plan);
+    ok(`换了 ${r.written} 个文件` + (r.removed ? `，删了 ${r.removed} 个新版不要的` : ''));
+  } else if (version) fs.writeFileSync(path.join(appDir, VERSION_FILE), version + '\n');
 
-// 重做启动入口、重新登记 skill（用新版的 setup.mjs，另起一个进程跑），服务原来开着就重新打开
-function finish(appDir, wasRunning) {
+  // 4. 用新版的 setup.mjs 重做启动入口、重新登记 skill
   const env = { ...launcherEnv(appDir), ...process.env, VIBE_LEARNING_NO_OPEN: '1' };
   if (!process.env.VIBE_LEARNING_NO_SETUP) {
-    if (runNode([path.join(appDir, 'setup.mjs')], env) !== 0) console.error('重做启动入口时出了问题，看上面的提示；程序本身已经更新好了。');
+    const r = runNode([path.join(appDir, 'setup.mjs')], env);
+    if (r.ok) ok('重做了启动入口，重新登记了 Codex / Claude Code 的 skill');
+    else console.log('  ✗ 重做启动入口时出了问题（程序本身已经更新好了）：\n' + indent(r.out));
   }
-  if (wasRunning) runNode([path.join(appDir, 'serve.mjs')], { ...env, VIBE_LEARNING_NO_OPEN: process.env.VIBE_LEARNING_NO_OPEN ?? '' });
-  console.log('学习记录、设置都没动。');
+  if (running) {
+    const r = runNode([path.join(appDir, 'serve.mjs')], env);
+    if (r.ok) ok('服务重新开好了，开着的网页刷新一下就是新版');
+    else console.log('  ✗ 服务没能重新开起来，双击「Vibe Learning」试试：\n' + indent(r.out));
+  }
+  const ver = version ? `：${before && before !== version ? short(before) + ' → ' : ''}${short(version)}` : '';
+  done(`更新好了${ver}。学习记录、设置都没动。`);
+}
+
+function done(msg) {
+  console.log('\n' + msg + '\n');
 }
 
 function hasGit() {
@@ -312,7 +335,7 @@ function hasGit() {
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   main(process.argv.slice(2)).catch((e) => {
-    console.error('✗ 没更新成：' + e.message);
+    console.error('\n✗ 没更新成：' + (e instanceof Fail ? e.message : e.stack || e.message) + '\n');
     process.exitCode = 1;
   });
 }
