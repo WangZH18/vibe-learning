@@ -37,7 +37,7 @@
 
 找 Codex：`VIBE_LEARNING_CODEX` / `install.ps1 -Codex <路径>` > PATH 里的 codex（npm、pnpm 垫片也认）> Codex 桌面应用自带的（`Get-AppxPackage OpenAI.Codex` 的 `app\resources\codex.exe`，再看 `%LOCALAPPDATA%\OpenAI\Codex\bin`）> VS Code 插件自带的。不用另外 npm 装。
 
-网页搜索：`settings.json` 的 `webSearch` 写了就照它；没写时，`config.toml` 用的是自定义接口（`model_provider` 不是 openai）就关掉，因为中转接口多半不支持。用自定义接口时 `codex login status` 会说没登录，不影响。
+网页搜索：默认开着，跟平时的 Codex 一样（`config.toml` 的 `web_search` 写了 cached / live 就照它）。`settings.json` 写 `"webSearch": false` 可以关掉；还没写出字就因为网页搜索报错时，会自动关掉它再试一次，并记进 `server.log`。用自定义接口时 `codex login status` 会说没登录，不影响。
 
 Windows 上 Codex 的沙箱要先设置一次（在终端里运行一次 `codex`，照提示设置）。没设置好时服务会在 `server.log` 里记一句。
 

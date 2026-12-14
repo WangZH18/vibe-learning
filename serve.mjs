@@ -528,7 +528,7 @@ function runAgent(opts) {
 }
 // 每次提问都重新看一次用哪个，改了 settings.json 不用重启服务
 function startAgent(opts) {
-  return pickBackend(settings().backend) === 'codex' ? startCodex(opts) : startClaude(opts);
+  return pickBackend(settings().backend) === 'codex' ? startCodexWithFallback(opts) : startClaude(opts);
 }
 function startClaude({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {} }) {
   const env = claudeEnvironment(process.env);
@@ -602,7 +602,22 @@ const CODEX_SESSION_ENV = /^CODEX_(SANDBOX|THREAD_ID|TURN_ID|SESSION|INTERNAL|CI
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).version || '0'; } catch { return '0'; } })();
 let codexSandboxLogged = false;
 
-function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {} }) {
+// 网页搜索出错（有的自定义接口不支持）、而且还没写出任何字：关掉网页搜索再试一次，并记进日志
+function startCodexWithFallback(opts) {
+  let wrote = false;
+  const onDelta = (d) => { wrote = true; (opts.onDelta ?? (() => {}))(d); };
+  let run = startCodex({ ...opts, onDelta });
+  let killed = false;
+  const done = run.done.then((r) => {
+    if (killed || wrote || !r.error || r.error === 'cancelled' || !/web.?search|tool/i.test(String(r.message ?? ''))) return r;
+    console.error(new Date().toISOString(), '网页搜索好像用不了，关掉它再试一次：', String(r.message).slice(0, 300));
+    run = startCodex({ ...opts, onDelta, noWebSearch: true });
+    return run.done;
+  });
+  return { done, kill: () => { killed = true; run.kill(); } };
+}
+
+function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {}, noWebSearch = false }) {
   const mode = tools === 'learn' || tools === 'research' ? tools : 'none';
   const env = { ...process.env };
   for (const k of Object.keys(env)) if (CODEX_SESSION_ENV.test(k) || SESSION_ENV.includes(k)) delete env[k];
@@ -739,7 +754,7 @@ function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
     if (mode === 'none') Object.assign(features, { shell_tool: false, unified_exec: false });
     const config = {
       features,
-      web_search: mode !== 'none' && webSearchOn(set, conf?.config) ? 'live' : 'disabled',
+      web_search: mode !== 'none' && !noWebSearch && set.webSearch !== false ? webSearchMode(conf?.config) : 'disabled',
       mcp_servers: Object.fromEntries(mcp.map((n) => [n, { enabled: false }])),
       skills: { config: [...skills].map((name) => ({ name, enabled: false })) },
     };
@@ -773,12 +788,11 @@ function startCodex({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
   return { done, kill: () => { if (!over) finish({ error: 'cancelled', text }); } };
 }
 
-// 网页搜索：settings.json 的 webSearch 写了 true / false 就照它；没写时，用的是自己配的第三方接口（config.toml 的
-// model_provider 不是 openai）就关掉，中转接口多半不支持，开着会整个回答报错
-function webSearchOn(set, conf) {
-  if (typeof set.webSearch === 'boolean') return set.webSearch;
-  const provider = typeof conf?.model_provider === 'string' ? conf.model_provider.trim().toLowerCase() : '';
-  return !provider || provider === 'openai';
+// 网页搜索：跟学习者平时用的 Codex 一样（config.toml 的 web_search 写了 cached / live 就照它，没写用 live）；
+// settings.json 里 "webSearch": false 可以关掉。出错时 startCodexWithFallback 会关掉它再试一次
+function webSearchMode(conf) {
+  const v = conf?.web_search;
+  return v === 'cached' || v === 'live' ? v : 'live';
 }
 const baseName = (f) => String(f ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
 const cutText = (v) => { const t = String(v ?? ''); return t.length > 40 ? t.slice(0, 40) + '…' : t; };

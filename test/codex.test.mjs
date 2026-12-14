@@ -17,6 +17,7 @@ const readline = require('node:readline');
 const log = (o) => fs.appendFileSync(process.env.MOCK_LOG, JSON.stringify(o) + '\\n');
 const out = (o) => process.stdout.write(JSON.stringify(o) + '\\n');
 let prompt = '';
+let web = '';
 readline.createInterface({ input: process.stdin }).on('line', (line) => {
   const m = JSON.parse(line);
   if (!m.method || m.id == null) return;
@@ -25,10 +26,12 @@ readline.createInterface({ input: process.stdin }).on('line', (line) => {
   if (m.method === 'config/read') return out({ id: m.id, result: { config: { mcp_servers: { mine: {} } } } });
   if (m.method === 'skills/list') return out({ id: m.id, result: { data: [] } });
   if (m.method === 'windowsSandbox/readiness') return out({ id: m.id, result: { status: 'ready' } });
+  if (m.method === 'thread/start') web = m.params.config.web_search;
   if (m.method === 'thread/start') return out({ id: m.id, result: { thread: { id: 't1' }, model: 'mock-model' } });
   if (m.method === 'turn/start') {
     prompt = m.params.input[0].text;
     out({ id: m.id, result: {} });
+    if (prompt === 'webfail' && web === 'live') return out({ method: 'turn/completed', params: { turn: { status: 'failed', error: { message: 'Unsupported tool type: web_search' } } } });
     const answer = prompt.includes('开题') || prompt.includes('JSON') ? JSON.stringify({ title: 'Codex 测试', scope: '测试', brief: '假的', starters: ['为什么？'] }) : '中文流式回答 & % " test';
     // 先说一句开场白、去读个文件，再正式回答：开场白要作废
     out({ method: 'item/started', params: { item: { type: 'agentMessage', id: 'a0' } } });
@@ -129,10 +132,15 @@ test('Codex：开题、流式问答、权限设置', { timeout: 30000 }, async (
     assert.ok(lines.some((l) => l.status === '在读 topic.json' && l.reset), '读文件时告诉页面');
     assert.equal(lines.filter((l) => l.delta).map((l) => l.delta).join(''), '我先看看中文流式回答 & % " test');
 
+    // 接口不支持网页搜索：关掉再试一次，照样答出来
+    const retry = await fetch(base + '/' + slug + '/api/ask', { method: 'POST', headers, body: JSON.stringify({ turns: [{ role: 'user', content: 'webfail' }] }) });
+    assert.equal(JSON.parse((await retry.text()).trim().split('\n').pop()).done, true);
+
     const calls = fs.readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     const research = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'read-only');
     const learn = calls.find((c) => c.method === 'thread/start' && c.params.sandbox === 'workspace-write');
-    const learnTurn = calls.filter((c) => c.method === 'turn/start').pop();
+    const learnTurn = calls.filter((c) => c.method === 'turn/start')[1];
+    assert.equal(calls.filter((c) => c.method === 'thread/start').pop().params.config.web_search, 'disabled', '重试时关掉了网页搜索');
     assert.ok(research, '开题只读');
     assert.ok(learn, '回答问题可写');
     assert.equal(learn.params.approvalPolicy, 'never');
